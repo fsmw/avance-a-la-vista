@@ -44,6 +44,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
  $('#content').innerHTML=({resumen,partidas,importar,escenarios,registro})[tab]();
+ if(tab==='registro')leerMemoria($('#memoria'));
  if(tab==='partidas'){listado();$('#buscar').oninput=e=>{find=e.target.value;listado()};$('#filtro').onchange=e=>{filter=e.target.value;listado()}}
  if(tab==='importar'&&$('#archivos')){
   $('#archivos').onchange=e=>elegir(e.target.files);
@@ -187,8 +188,30 @@ function escenarios(){
  <div class="actions"><button data-action="aprobar" class="primary" ${ok?'':'disabled'}>Aprobar y asignar</button><button data-action="rechazar" ${rol==='jefatura'?'':'disabled'}>Rechazar</button><button data-action="vencer" ${t!=='inicio'?'disabled':''}>Simular vencimiento</button></div>
  <p class="muted">Aprobación disponible para jefatura con motivo, cuatro verificaciones, oferta vigente y alternativa de menor costo para P165 abierta. Cambiar la dotación o el cierre invalida las verificaciones.</p>`}</section></div>`
 }
+async function leerMemoria(panel){
+ try{
+  const memoria=await api('memoria');
+  if(!panel.isConnected)return;
+  if(memoria.version!==data.version||memoria.ensayo!==s.ronda){
+   panel.textContent='El cierre cambió. Recarga la página para consultar la versión vigente.';return;
+  }
+  if(memoria.pendientes){
+   panel.innerHTML=tag('Pendiente',true)+' <span class="muted">Eventos por sincronizar · '+memoria.pendientes+
+    '. El cálculo sigue disponible. Comprueba que proyector.py esté activo.</span>';
+   setTimeout(()=>{if(panel.isConnected)leerMemoria(panel)},3000);return;
+  }
+  const [actual,...previos]=memoria.antecedentes;
+  const resumen=e=>`<div class="ledger sp"><b>v${e.version} · ${esc(e.evento)}</b>
+   ${row('Utilidad proyectada',money(e.utilidad))}${row('Entrega',date(e.entrega))}
+   ${row('Partidas críticas',esc(e.criticas.join(', ')||'Sin partidas críticas'))}
+   <small>Fuente · ${esc(e.categoria)} · ${esc(e.observacion)}</small></div>`;
+  panel.innerHTML=tag('Verificada · v'+memoria.version)+resumen(actual)+
+   (previos.length?`<details><summary>Antecedentes del ensayo (${previos.length})</summary>${previos.map(resumen).join('')}</details>`:'');
+ }catch{panel.textContent='Memoria no disponible. Los eventos del cierre siguen en la bitácora.'}
+}
 function registro(){
- return title('Bitácora de ensayos',tag('Versión '+data.version))+`<section class="card"><h2>Últimos eventos</h2><p class="muted">Hasta 30 registros · hora del servidor en UTC · el nuevo ensayo conserva el historial.</p>
+ return title('Bitácora de ensayos',tag('Versión '+data.version))+`<section class="card"><h2>Memoria GRAIL · Ensayo ${s.ronda}</h2><div id="memoria" aria-live="polite">Consultando observaciones…</div></section>
+ <section class="card sp"><h2>Últimos eventos</h2><p class="muted">Hasta 30 registros · hora del servidor en UTC · el nuevo ensayo conserva el historial.</p>
  ${data.historial.map(e=>`<div class="ledger sp"><div class="between"><b>v${e.version} · ${e.tipo}</b><small>${e.fecha} UTC</small></div>
  ${e.detalle.motivo?`<p>${esc(e.detalle.motivo)}</p>`:''}
  ${e.detalle.impacto?`<details><summary>Utilidad ${diff(e.detalle.impacto.utilidad)} · ${e.detalle.impacto.dias} días · ver detalle</summary>${impacto(e.detalle.impacto)}${e.detalle.filas?cambios(e.detalle.filas):''}</details>`:''}</div>`).join('')}</section>`

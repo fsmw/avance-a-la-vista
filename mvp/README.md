@@ -72,3 +72,32 @@ Con un ensayo limpio ir a Decisión, elegir 12 y revisar la hipótesis de 270 m�
 ## Pruebas y código
 
 Ejecutar `python3 -m unittest -v` en esta carpeta. Las pruebas crean una base temporal independiente. `base.py` lee y concilia los datos, `motor.py` recalcula costos, avance y red, `formatos.py` lee y escribe CSV y Excel, `ingesta.py` valida, `servicio.py` guarda y controla las versiones. La interfaz está en `web/`. Para conectar React ver `INTEGRACION.md`. Las tipografías DM Sans y DM Mono se distribuyen con sus licencias en `web/`.
+
+## Memoria de obra con GRAIL
+
+La modalidad local original sigue funcionando con Python y SQLite. Para ver la memoria en **Bitácora**, usa Python 3.12 con los datos del MVP instalados y ejecuta desde `mvp/` en Linux:
+
+```bash
+python3.12 -m venv ../.venv
+../.venv/bin/python -m pip install -r requisitos-grail.txt
+../.venv/bin/python iniciar.py --grail
+```
+
+Si ya tienes un entorno con `graphgrail==0.1.7`, basta con el último comando. El primer arranque puede tardar al cargar dependencias y descargar el vocabulario de tiktoken. El modo estructural no llama a un modelo ni requiere claves. Ctrl+C detiene ambos procesos.
+
+Con FastAPI, ejecuta `python proyector.py` en un proceso aparte con el mismo `OBRA_DB` y el mismo entorno. Para procesar solo la cola existente, usa `python proyector.py --una-vez`. Ejecuta un solo escritor por base. El proyector reserva un bloqueo SQLite en un archivo separado, sin bloquear el uso del panel.
+
+### Verificar la integración
+
+1. Abre Bitácora. Espera «Verificada» y comprueba la versión del cierre. Mientras haya eventos pendientes, el cálculo y la bitácora de SQLite siguen disponibles.
+2. Previsualiza 01 + 02 + 03. Solo la confirmación genera una observación. Comprueba $41.376.426 y entrega el 7 de septiembre en la nueva versión.
+3. Inicia otro ensayo y confirma el archivo 04. La sección de GRAIL mostrará solo antecedentes del ensayo actual, con P040 crítica. La bitácora general conserva los ensayos anteriores.
+4. Ejecuta `python -m unittest -v`. La prueba de integración real se omite si el SDK no está instalado.
+
+### Registro y recuperación
+
+La tabla `memoria` se llena en la misma transacción que `eventos`. En la primera apertura se incorporan eventos previos con el motor y los CSV locales actuales. Mantén la misma línea base para conservar el significado de los históricos. No se indexan borradores, archivos, motivos libres ni tokens. Una decisión de rechazo confirmada sí queda registrada.
+
+El escritor conserva un proyecto por ensayo bajo `.grail/<nombre de base>/` junto a SQLite. Guarda una observación por versión y vincula las partidas críticas y rectificadas. Solo confirma en SQLite el ID devuelto por GRAIL después de recuperarlo por categoría exacta. Ante una escritura interrumpida se crea otro proyecto y se reproduce el ensayo. La carpeta anterior queda aislada para diagnóstico. No editar ni sincronizar esas carpetas mientras el escritor esté activo.
+
+`GET /api/memoria` entrega versión, ensayo, pendientes y hasta 30 antecedentes verificados del ensayo activo. La vista lee la última verificación registrada en SQLite. No consulta en vivo el estado del proceso ni certifica la integridad actual de los archivos. Si hay pendientes, oculta los antecedentes hasta ponerse al día. El endpoint es de demostración local, sin autenticación por rol. No exponer a internet.

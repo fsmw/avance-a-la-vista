@@ -1,5 +1,9 @@
 """Arranque local sin instalar dependencias."""
 import argparse,webbrowser,threading
+import importlib.util
+from pathlib import Path
+import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from servicio import preparar,responder,MAX
 class Local(BaseHTTPRequestHandler):
@@ -30,12 +34,23 @@ if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument('--puerto',type=int,default=8765)
     args.add_argument('--sin-navegador',action='store_true')
+    args.add_argument('--grail', action='store_true', help='Sincronizar memoria en segundo plano')
     op=args.parse_args()
+    if op.grail and not importlib.util.find_spec('grail'):
+        args.error('Instala requisitos-grail.txt o inicia sin --grail para trabajar solo con SQLite.')
     preparar()
     serv=ThreadingHTTPServer(('127.0.0.1',op.puerto),Local)
     url=f'http://127.0.0.1:{op.puerto}/'
     print('OdinIA | '+url+' | Ctrl+C para salir.',flush=True)
     if not op.sin_navegador:threading.Timer(.4,webbrowser.open,args=(url,)).start()
-    try:serv.serve_forever()
+    proceso = None
+    try:
+        if op.grail:
+            proceso = subprocess.Popen([sys.executable, str(Path(__file__).with_name('proyector.py'))])
+        serv.serve_forever()
     except KeyboardInterrupt:pass
-    finally:serv.server_close()
+    finally:
+        serv.server_close()
+        if proceso is not None and proceso.poll() is None:
+            proceso.terminate()
+            proceso.wait()
