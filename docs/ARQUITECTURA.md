@@ -94,3 +94,13 @@ La prueba crea siete observaciones ficticias en un proyecto temporal y vuelve a 
 1. **Eventos y proyección.** Añadir identidad de ensayo y cola transaccional. Verificar reinicio, duplicados, caída entre escritura y acuse y rechazo íntegro del archivo 99.
 2. **Lectura por rol.** Resolver evidencia y vigencia. Probar P040, P123, dos obras con la misma partida, divergencia de versión y exclusión de costos para bodega.
 3. **Explicación y despliegue.** Evaluar dos proveedores con el mismo contrato. Rechazar cifras sin fuente y respuestas obsoletas. Repetir el ensayo sin conexión antes de habilitar el VPS.
+
+## Índice de confiabilidad mediante aprendizaje supervisado
+
+**OdinIA entrenará un modelo supervisado con promesas y resultados verificados.** El primer objetivo es la aceptación del alcance prometido dentro del plazo. El índice será 100 veces la probabilidad estimada de cumplimiento. Una promesa vencida sin seguimiento verificable queda sin etiqueta. El cumplimiento presupuestario y el atraso en días se evaluarán por separado.
+
+1. Congelar la promesa antes de mostrar el pronóstico, con obra, ensayo, alcance, versión, fecha de emisión, plazo, recursos y fuentes. Conservar revisiones como eventos nuevos de la misma familia.
+2. El motor aporta capacidad frente al ritmo exigido. GRAIL recupera restricciones, compromisos y evidencia vigentes a la emisión. Guardar la fotografía de entradas en el registro transaccional. Evitar que información posterior entre al entrenamiento como antecedente.
+3. Vincular el acta de aceptación al alcance original. Registrar cambios de alcance, cancelaciones, intervenciones y observaciones incompletas. Separar los casos no comparables. La predicción refleja las prácticas de intervención observadas y no estima por sí sola el efecto de reforzar una cuadrilla.
+4. Entrenar fuera del servidor web, calibrar con otras obras y evaluar en obras posteriores reservadas. Versionar modelo, datos, variables, horizonte y métricas. El modelo devuelve índice, versión y vigencia. El LLM explica el resultado. Las reglas de disponibilidad y autorización mantienen su efecto incluso con un índice alto.
+5. Emplear datos sintéticos para el desarrollo. Antes de publicar probabilidades reales, contrastar con tasas históricas, reglas de capacidad y pronóstico humano en datos reales independientes. Revisar calibración, cobertura y errores por horizonte y tipo de obra. Si faltan antecedentes o validación, mostrar «Índice no disponible» junto a las condiciones verificables.
