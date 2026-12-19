@@ -1,87 +1,101 @@
-"""Ensayo sintético de cumplimiento de plazo. Sin conexión con la operación."""
-from dataclasses import dataclass
-from datetime import date, timedelta
-from random import Random
+"""Entrena el índice sintético de plazo y exporta conjuntos separados."""
+import argparse
+import csv
+import json
+from datetime import date
+from math import exp
+from pathlib import Path
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
 
+from datos import DIMENSIONES, SEMILLA, etiquetas, simular
 
-@dataclass(frozen=True)
-class Promesa:
-    obra: int
-    emision: date
-    meta: date
-    aceptacion: date
-    capacidad: float
-    dotacion: float
-    suministro: bool
-    bloqueo: bool
-
-    def entradas(self):
-        # Solo antecedentes disponibles al emitir la promesa.
-        return [self.capacidad, self.dotacion, int(self.suministro), int(self.bloqueo)]
-
-    def cumplida(self):
-        return int(self.aceptacion <= self.meta)
+VARIABLES = ("capacidad_confirmada", "fraccion_confirmada", "pedido_confirmado",
+             "bloqueo", "inverso_jornadas")
 
 
-def simular(semilla=1701):
-    rng = Random(semilla)
-    for obra in range(60):
-        inicio = date(2027, 1, 1) + timedelta(days=10 * obra)
-        efecto_obra = rng.uniform(0.88, 1.12)
-        for dia in range(30):
-            emision = inicio + timedelta(days=dia)
-            horizonte = rng.randint(7, 28)
-            capacidad = rng.uniform(0.7, 1.6)
-            dotacion = rng.choice([0.6, 0.8, 1.0])
-            suministro = rng.random() < 0.8
-            bloqueo = rng.random() < 0.25
-            # El cierre se simula después de congelar los indicadores.
-            espera = (0 if suministro else rng.randint(0, 6))
-            espera += rng.randint(1, 5) if bloqueo else 0
-            productividad = efecto_obra * rng.lognormvariate(0, 0.19)
-            dias = round(horizonte / (capacidad * dotacion * productividad))
-            yield Promesa(obra, emision, emision + timedelta(days=horizonte),
-                          emision + timedelta(days=espera + dias),
-                          capacidad, dotacion, suministro, bloqueo)
+def entradas(p):
+    """Admite la fotografía en memoria o una fila de promesas.csv."""
+    dias = (date.fromisoformat(str(p["meta"])) - date.fromisoformat(str(p["necesidad"]))).days
+    equipo = int(p["equipo_confirmado"])
+    capacidad = dias * 8 * equipo * float(p["rendimiento_previo"]) / float(p["cantidad_m2"])
+    return [capacidad, equipo / int(p["equipo_plan"]), int(p["pedido_confirmado"]),
+            int(p["bloqueo"]), 1 / dias]
 
 
-def separar(filas):
-    grupos = [[p for p in filas if a <= p.obra < b]
-              for a, b in [(0, 36), (36, 48), (48, 60)]]
-    for anterior, siguiente in zip(grupos, grupos[1:]):
-        corte = min(p.emision for p in siguiente)
-        anterior[:] = [p for p in anterior if p.meta < corte]
-    return grupos
+def entrenar(filas):
+    def conjunto(grupo):
+        pares = [(entradas(p), etiquetas(p, r)["plazo"]) for p, r, g in filas if g == grupo]
+        return list(zip(*pares))
+
+    x, y = conjunto("entrenamiento")
+    xc, yc = conjunto("calibracion")
+    modelo = LogisticRegression().fit(x, y)
+    ajuste = LogisticRegression().fit(modelo.decision_function(xc).reshape(-1, 1), yc)
+    factor = ajuste.coef_[0, 0]
+    return dict(version="plazo-sintetico-v2", solo_simulacion=True,
+                intercepto=float(ajuste.intercept_[0] + factor * modelo.intercept_[0]),
+                pesos=dict(zip(VARIABLES, (factor * modelo.coef_[0]).tolist())),
+                frecuencia=sum(y) / len(y))
 
 
-def evaluar():
-    entrenamiento, calibracion, prueba = separar(list(simular()))
-    modelo = LogisticRegression().fit([p.entradas() for p in entrenamiento],
-                                      [p.cumplida() for p in entrenamiento])
+def indice(p, modelo):
+    """Puntuación experimental 0–100. Solo para el simulador SYN."""
+    if not p["obra_id"].startswith("SYN-") or modelo["version"] != "plazo-sintetico-v2":
+        raise ValueError("Modelo exclusivo de las obras sintéticas SYN")
+    z = modelo["intercepto"] + sum(modelo["pesos"][k] * v for k, v in zip(VARIABLES, entradas(p)))
+    return 100 / (1 + exp(-z))
 
-    def puntuaciones(grupo):
-        return modelo.decision_function([p.entradas() for p in grupo]).reshape(-1, 1)
 
-    ajuste = LogisticRegression().fit(puntuaciones(calibracion),
-                                      [p.cumplida() for p in calibracion])
-    probabilidades = ajuste.predict_proba(puntuaciones(prueba))[:, 1]
-    observado = [p.cumplida() for p in prueba]
-    tasa = sum(p.cumplida() for p in entrenamiento) / len(entrenamiento)
-    print("SIMULACIÓN SINTÉTICA | Solo para pruebas de desarrollo")
-    print("Entrenamiento, calibración y prueba:", *map(len, (entrenamiento, calibracion, prueba)))
-    print("Brier de frecuencia histórica:", round(brier_score_loss(observado, [tasa]*len(prueba)), 4))
-    print("Brier del modelo:", round(brier_score_loss(observado, probabilidades), 4))
-    print("Intervalo | Casos | Índice medio | Cumplimiento simulado (%)")
-    for tramo in range(5):
-        casos = [(p, y) for p, y in zip(probabilidades, observado) if min(int(p*5), 4) == tramo]
-        if casos:
-            prob, real = zip(*casos)
-            print(f"{20*tramo:02}-{20*(tramo+1):02} | {len(casos)} | "
-                  f"{100*sum(prob)/len(casos):.1f} | {100*sum(real)/len(casos):.1f}")
+def evaluar(filas, modelo):
+    predicciones = []
+    for p, r, grupo in filas:
+        if grupo == "prueba":
+            predicciones.append(dict(promesa_id=p["promesa_id"], indice_plazo=round(indice(p, modelo), 4),
+                                     plazo=etiquetas(p, r)["plazo"]))
+    y = [f["plazo"] for f in predicciones]
+    prob = [f["indice_plazo"]/100 for f in predicciones]
+    bandas = []
+    for i in range(5):
+        pares = [(a, b) for a, b in zip(prob, y) if min(int(a*5), 4) == i]
+        if pares:
+            a, b = zip(*pares)
+            bandas.append(dict(desde=20*i, casos=len(a), indice_medio=round(100*sum(a)/len(a), 2),
+                               cumplimiento_pct=round(100*sum(b)/len(b), 2)))
+    return predicciones, dict(brier_modelo=brier_score_loss(y, prob),
+                              brier_frecuencia=brier_score_loss(y, [modelo["frecuencia"]]*len(y)),
+                              bandas=bandas)
+
+
+def csv_salida(ruta, filas):
+    with ruta.open("w", newline="", encoding="utf-8") as archivo:
+        escritor = csv.DictWriter(archivo, fieldnames=list(filas[0]))
+        escritor.writeheader()
+        escritor.writerows(filas)
+
+
+def generar(destino, semilla=SEMILLA):
+    filas = list(simular(semilla))
+    modelo = entrenar(filas)
+    predicciones, metricas = evaluar(filas, modelo)
+    resultados = [dict(**r, **etiquetas(p, r), grupo_plazo=g) for p, r, g in filas]
+    resumen = dict(sintetico=True, semilla=semilla, obras=len({p["obra_id"] for p, _, _ in filas}),
+                   promesas=len(filas), cumplidas={k: sum(r[k] for r in resultados) for k in DIMENSIONES},
+                   grupos={k: sum(g == k for _, _, g in filas) for k in
+                           ("entrenamiento", "calibracion", "prueba", "excluida")}, **metricas)
+    destino.mkdir(parents=True, exist_ok=False)
+    csv_salida(destino / "promesas.csv", [p for p, _, _ in filas])
+    csv_salida(destino / "resultados.csv", resultados)
+    csv_salida(destino / "indices_prueba.csv", predicciones)
+    for nombre, contenido in [("modelo_plazo", modelo), ("resumen", resumen)]:
+        (destino / f"{nombre}.json").write_text(json.dumps(contenido, indent=2) + "\n", encoding="utf-8")
+    return resumen
 
 
 if __name__ == "__main__":
-    evaluar()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("destino", type=Path, help="Directorio nuevo para datos sintéticos")
+    parser.add_argument("--semilla", type=int, default=SEMILLA)
+    args = parser.parse_args()
+    print("SIMULACIÓN SINTÉTICA", json.dumps(generar(args.destino, args.semilla), indent=2))
