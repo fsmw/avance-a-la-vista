@@ -27,7 +27,11 @@ Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2
 4. Responde los comentarios en el PR. Sube las correcciones a la misma rama. Los cambios posteriores invalidan la aprobación anterior. Espera la revisión de Fernando y deja que él integre el PR.
 5. Para el siguiente cambio, vuelve a partir de `origin/main` actualizado. Las ramas históricas se conservan como referencia.
 
-GitHub bloquea el push directo, el push forzado y la eliminación de `main`. [CODEOWNERS](.github/CODEOWNERS) asigna todos los archivos a @fsmw. Cuando el propio Fernando abre un PR, GitHub impide la autoaprobación. En ese caso Fernando revisa el diff y las pruebas, y puede usar la excepción administrativa de revisión dentro del PR. Debe resolver las conversaciones pendientes.
+GitHub bloquea el push directo y la integración en `main` para los colaboradores. También bloquea el push forzado y la eliminación de `main` para todos. [CODEOWNERS](.github/CODEOWNERS) asigna todos los archivos a @fsmw.
+
+**PR de otros desarrolladores.** Fernando debe aprobar los cambios antes de integrarlos. Si se actualiza el código, se requiere una nueva revisión.
+
+**PR de Fernando.** GitHub impide la autoaprobación. Fernando puede integrar su propio PR con la opción administrativa de omitir la revisión, o con `gh pr merge NUMERO --admin --merge`. El rol de administrador permite omitir la revisión también en otros PR y hacer push directo. El equipo reserva la excepción para integrar PR propios y mantiene el flujo de ramas para todos.
 
 ## Plan vigente
 
