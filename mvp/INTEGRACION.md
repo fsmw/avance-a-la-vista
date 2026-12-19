@@ -198,3 +198,18 @@ Cada línea UTF-8 contiene un objeto. Los fragmentos de red pueden cortar una l�
 - La respuesta contiene un nuevo `token` de vista previa, `version`, `llamadas`, `descartados` y `propuesta`. Muestra las citas originales por `ref`. Si falla la extracción, conserva la vista local. Ante 409 vuelve a adjuntar. La consulta no escribe en el cierre.
 - Al archivar usa el nuevo token y agrega `seleccion` con índices desde cero sobre la lista filtrada de hechos con `metodo="deepseek-flash"`. Omite el campo para descartar todas las sugerencias. El servidor valida los índices y reconstruye los hechos desde la vista temporal.
 - Cuando hay contrastes, `investigaciones` agrupa la evidencia de gemelos por partida y campo. La prioridad es opcional. Al guardar se recalculan los contrastes e informes con los hechos seleccionados. Los documentos anteriores siguen siendo legibles sin este campo.
+
+## Agentes de la cartera
+
+Usa `POST /api/gestion/agentes` con la sesión de la cartera. La vista inicial requiere `{"accion":"ver","id":1,"revision":1,"partida":"P001"}`. Sustituye el id, la revisión y el código por los de la obra elegida. La respuesta reúne los gemelos, alertas, registros, promesa abierta, historial de chat del usuario, proveedores y un `cursor`. La cantidad de pendientes corresponde a los eventos de programa y de esa partida.
+
+Para las demás operaciones conserva los campos de contexto y añade el último `cursor` recibido. Cada operación devuelve la vista actualizada. Ante 409 actualiza la cartera y vuelve a consultar el frente antes de confirmar otra acción.
+
+| Acción | Datos adicionales |
+|---|---|
+| `acta` | `corte` ISO y `archivo` con nombre y base64 |
+| `promesa` | `meta` ISO, `responsable` y `evidencia` |
+| `resultado` | id de `promesa`, `fecha` ISO, `estado` cumplida o incumplida y `evidencia` |
+| `chat` | `pregunta`, `proveedor` con valor predeterminado reglas y `consentimiento: true` por consulta a un modelo |
+
+La cuenta, los permisos y el proyecto de memoria se resuelven en el servidor. El id 0 pertenece al entorno de demostración y usa sus propias rutas.

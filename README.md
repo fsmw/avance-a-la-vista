@@ -8,6 +8,8 @@ Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2
 
 Desde `mvp/` ejecuta `python3 iniciar.py` y abre [OdinIA local](http://127.0.0.1:8765/). Crea la primera cuenta administradora en tu equipo. En **Mis obras** puedes comenzar desde cero o pulsar **Cargar datos demo**. En **Usuarios** asigna los roles y las obras disponibles para cada persona. La [guía local](mvp/README.md#abrir-en-el-notebook-del-equipo) explica los cálculos y el alcance de cada rol.
 
+En las obras guardadas abre [Controller multiobra](mvp/README.md#controller-multiobra) para consultar los gemelos de una partida, contrastar actas y seguir promesas de término. Para activar la sincronización independiente de cada proyecto inicia con `python3 iniciar.py --grail`.
+
 ## Cómo contribuir
 
 **Cada cambio entra por una rama propia y un pull request (PR) hacia `main`. Fernando (@fsmw) revisa, aprueba e integra.** Esto incluye documentación y cambios de configuración.

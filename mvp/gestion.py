@@ -9,6 +9,7 @@ import sqlite3
 import time
 
 import instalacion
+import agentes_obra
 from obras import exigir, cadena, numero, validar
 
 ROLES = ("administrador","editor","lector")
@@ -27,9 +28,13 @@ def permitir(valor, mensaje="No tienes permiso para esta operación.",codigo=403
         raise Acceso(mensaje,codigo)
 
 
-def conectar():
+def ruta_gestion():
     db = os.environ.get("OBRA_DB",str(instalacion.ROOT/"ensayos.sqlite3"))
-    con = sqlite3.connect(db+".gestion.sqlite3",timeout=10)
+    return db+".gestion.sqlite3"
+
+
+def conectar():
+    con = sqlite3.connect(ruta_gestion(),timeout=10)
     con.row_factory = sqlite3.Row
     return con
 
@@ -48,6 +53,7 @@ def preparar(al_abrir=None):
         CREATE TABLE IF NOT EXISTS cambios(id INTEGER PRIMARY KEY, obra INTEGER, revision INTEGER,
             autor TEXT, accion TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP, contenido TEXT);
         """)
+        agentes_obra.preparar(con)
 
 
 def derivar(clave,sal):
@@ -161,7 +167,9 @@ def guardar(con,b,u):
         rev = antes["revision"]+1
         if accion=="guardar":
             permitir(not antes["archivada"])
-            contenido = json.dumps(validar(b.get("obra")),ensure_ascii=False)
+            nueva = validar(b.get("obra"))
+            agentes_obra.proteger(con,oid,nueva)
+            contenido = json.dumps(nueva,ensure_ascii=False)
         else:
             permitir(admin(u) and accion in ("archivar","restaurar"))
             contenido = antes["contenido"]
@@ -169,6 +177,7 @@ def guardar(con,b,u):
                     (rev,accion=="archivar",contenido,oid))
     con.execute("INSERT INTO cambios(obra,revision,autor,accion,contenido) VALUES(?,?,?,?,?)",
                 (oid,rev,u["usuario"],accion,contenido))
+    agentes_obra.revision(con,oid,rev,u["usuario"],json.loads(contenido),accion)
     return oid
 
 
@@ -186,6 +195,8 @@ def panel(con,u):
 
 
 def operar(metodo,ruta,cuerpo,sid):
+    if ruta=="/api/gestion/agentes" and metodo=="POST":
+        return agentes_obra.operar(json.loads(cuerpo),sid),None
     cookie = None
     with closing(conectar()) as con, con:
         if metodo=="POST":
@@ -255,7 +266,7 @@ def atender(metodo,target,cuerpo=b"",cabecera=""):
             cookie = None if token is None else (
                 f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={VIGENCIA if token else 0}")
             return (*instalacion.respuesta(datos),cookie)
-        if metodo=="GET" and ruta in {"/","/gestion.js","/gestion.css","/style.css","/marca.svg",
+        if metodo=="GET" and ruta in {"/","/gestion.js","/agentes.js","/gestion.css","/style.css","/marca.svg",
                                      "/DMSans.woff","/DMSans-Bold.woff","/DMMono.woff"}:
             p = instalacion.ROOT/"web"/("gestion.html" if ruta=="/" else ruta[1:])
             return 200,mimetypes.guess_type(p.name)[0],p.read_bytes(),None,None

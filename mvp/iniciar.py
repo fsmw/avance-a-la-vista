@@ -54,17 +54,18 @@ if __name__=='__main__':
     url=f'http://127.0.0.1:{op.puerto}/'
     print('OdinIA | '+url+' | Ctrl+C para salir.',flush=True)
     if not op.sin_navegador:threading.Timer(.4,webbrowser.open,args=(url,)).start()
-    proceso = None
-    def abrir_grail():
-        global proceso
+    procesos = []
+    def abrir_grail(script='proyector.py'):
         if op.grail:
-            proceso = subprocess.Popen([sys.executable, str(Path(__file__).with_name('proyector.py'))])
+            procesos.append(subprocess.Popen([sys.executable, str(Path(__file__).with_name(script))]))
     try:
         preparar(abrir_grail)
+        abrir_grail('grail_obras.py')
         serv.serve_forever()
     except KeyboardInterrupt:pass
     finally:
         serv.server_close()
-        if proceso is not None and proceso.poll() is None:
-            proceso.terminate()
-            proceso.wait()
+        for proceso in procesos:
+            if proceso.poll() is None:
+                proceso.terminate()
+                proceso.wait()

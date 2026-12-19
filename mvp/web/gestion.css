@@ -40,3 +40,12 @@
 #cuenta{gap:6px;font-size:12px}
 #vista .barraGuardar button{font-size:13px;padding:8px}
 }
+.alcance label{width:min(100%,380px)}
+.alcance small,.agentes small{display:block}
+.agentes textarea{width:100%;display:block;margin-top:6px;resize:vertical}
+.agentes details summary{cursor:pointer}
+.agentes .ledger{padding:14px 0}
+#turnos{max-height:480px;overflow:auto}
+.turnoAgente{padding:14px 0;border-bottom:1px solid var(--line)}
+.burbuja{justify-self:end;padding:12px 16px;border-radius:14px 14px 2px;background:var(--mint)}
+#vista #autorizar label{font-weight:400}
