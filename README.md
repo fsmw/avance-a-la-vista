@@ -1,30 +1,53 @@
-# Cerebro Digital de Obra
+# OdinIA
 
-Prototipo para la hackatón CChC 2026. Ayuda a la jefatura de obra a comparar el avance validado en terreno con lo programado, revisar restricciones y decidir qué acción tomar.
+Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2026. Ayuda al dueño a contrastar una promesa de recuperación con el avance validado, la fecha probable de entrega y la utilidad proyectada.
 
-## Primera demo técnica
+## Cómo contribuir
 
-1. Abrir una partida y revisar la evidencia de terreno a la fecha de corte.
-2. Validar el avance y calcular la diferencia con el plan.
-3. Cambiar la disponibilidad de un recurso y explicar cómo afecta la recomendación del agente.
-4. Aprobar o rechazar la acción y recuperar la decisión con su responsable y su fuente.
+**Cada cambio entra por una rama propia y un pull request (PR) hacia `main`. Fernando (@fsmw) revisa, aprueba e integra.** Esto incluye documentación y cambios de configuración.
 
-## Tecnologías propuestas
+1. Con el directorio de trabajo limpio, crea una rama desde la versión actual de `main`. Usa un nombre descriptivo como `feat/buscador-partidas`, `fix/calculo-plazo` o `docs/guia-demo`.
 
-| Componente | Tecnología |
+   ```bash
+   git fetch origin
+   git switch --no-track -c feat/buscador-partidas origin/main
+   ```
+
+2. Haz un cambio acotado, ejecuta las pruebas pertinentes y revisa los archivos antes de subirlos.
+
+   ```bash
+   git add -p
+   git diff --cached
+   git commit -m "feat: buscar partidas por código y nombre"
+   git push -u origin HEAD
+   ```
+
+   Para archivos nuevos, usa `git add` con la ruta concreta.
+3. En GitHub, abre **Pull requests → New pull request**. Elige `main` como base, tu rama como origen y solicita revisión a @fsmw. Describe el cambio, cómo probarlo y el resultado. Adjunta capturas sin datos sensibles si cambia la interfaz.
+4. Responde los comentarios en el PR. Sube las correcciones a la misma rama. Los cambios posteriores invalidan la aprobación anterior. Espera la revisión de Fernando y deja que él integre el PR.
+5. Para el siguiente cambio, vuelve a partir de `origin/main` actualizado. Las ramas históricas se conservan como referencia.
+
+GitHub bloquea el push directo, el push forzado y la eliminación de `main`. [CODEOWNERS](.github/CODEOWNERS) asigna todos los archivos a @fsmw. Cuando el propio Fernando abre un PR, GitHub impide la autoaprobación. En ese caso Fernando revisa el diff y las pruebas, y puede usar la excepción administrativa de revisión dentro del PR. Debe resolver las conversaciones pendientes.
+
+## Plan vigente
+
+| Responsable | Trabajo |
 | --- | --- |
-| Aplicación y API | Python 3.12, FastAPI y Pydantic 2 |
-| Interfaz web | Jinja2, Bootstrap y Alpine.js |
-| Gráficos y plano | Chart.js y SVG según el caso |
-| Estado de la obra y decisiones | SQLite |
-| Memoria del agente | GRAIL mediante el SDK de Python (`graphgrail==0.1.7`) |
+| Fernando (@fsmw), con apoyo de Codex | Desarrollo principal, arquitectura, motor, API, GRAIL, integración y despliegue. Fernando conserva la decisión de aprobación. |
+| Francisco | Interfaz web, importación, vista previa, decisión y bitácora. |
+| Patricio | Validación independiente de costos y fechas, prueba sorpresa y acta de ensayo. |
 
-FastAPI sirve la pantalla y la API en una sola aplicación. Python calcula las desviaciones, el agente explica las alternativas y una persona autoriza la acción.
+Este plan sustituye las asignaciones de documentos y ramas anteriores. WhatsApp queda como opción si alcanza el tiempo.
 
-## Estado inicial
+## MVP 0.2 y arquitectura objetivo
 
-El equipo llega con una propuesta técnica, contratos de integración y pruebas aisladas de memoria. Este repositorio parte solo con la documentación y las reglas de Git. La aplicación y la demo integrada quedan por construir.
+El MVP local usa Python y SQLite. El jurado puede rectificar una partida, previsualizar un lote CSV/XLSX y confirmar o descartar el cambio. La referencia sintética DEMO-01 con ocho personas proyecta una utilidad de $43.926.426 CLP y entrega el 4 de septiembre de 2030.
 
-## Datos de prueba
+- El motor calcula costos, ruta crítica y escenarios. La aplicación conserva las rectificaciones y decisiones por versión. La jefatura autoriza cada acción.
+- GRAIL será la capa central de conocimiento para agentes y gemelos digitales. Vinculará antecedentes, evidencias y decisiones con la obra, partida y versión del cierre.
+- Los modelos se conectarán mediante una API compatible con OpenAI `/v1`, con proveedor, URL base y modelo configurables. Explicarán los cálculos y citarán fuentes. El MVP de referencia funciona localmente con reglas.
+- El despliegue previsto es un VPS Ubuntu con respaldo local. El servidor de demostración debe permanecer en localhost.
 
-Usar datos sintéticos o sanitizados y revisados. Identificar los valores simulados en la demo. Mantener los originales fuera del repositorio y las credenciales en `.env`. Revisar los archivos preparados con `git diff --cached` antes de confirmar cambios.
+## Datos y credenciales
+
+Mantén los archivos de obra, ejemplos de carga, ZIP, bases SQLite, memoria local de GRAIL, credenciales y archivos `.env` fuera de Git. Usa datos sintéticos identificados como tales. Revisa siempre el contenido de `git diff --cached` antes de confirmar.

@@ -50,3 +50,9 @@ uploads/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Paquetes privados del MVP y datos de ensayo
+datos/
+ejemplos/
+*.zip
+*.csv
