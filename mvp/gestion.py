@@ -200,6 +200,9 @@ def panel(con,u):
 
 
 def operar(metodo,ruta,cuerpo,sid):
+    if ruta=="/api/gestion/ejecutivo" and metodo=="POST":
+        import ejecutivo
+        return ejecutivo.operar(json.loads(cuerpo),sid),None
     if ruta=="/api/gestion/agentes" and metodo=="POST":
         return agentes_obra.operar(json.loads(cuerpo),sid),None
     cookie = None
@@ -271,7 +274,7 @@ def atender(metodo,target,cuerpo=b"",cabecera=""):
             cookie = None if token is None else (
                 f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={VIGENCIA if token else 0}")
             return (*instalacion.respuesta(datos),cookie)
-        if metodo=="GET" and ruta in {"/","/gestion.js","/agentes.js","/gestion.css","/style.css","/marca.svg",
+        if metodo=="GET" and ruta in {"/","/gestion.js","/agentes.js","/ejecutivo.js","/gestion.css","/style.css","/marca.svg",
                                      "/DMSans.woff","/DMSans-Bold.woff","/DMMono.woff"}:
             p = instalacion.ROOT/"web"/("gestion.html" if ruta=="/" else ruta[1:])
             return 200,mimetypes.guess_type(p.name)[0],p.read_bytes(),None,None
