@@ -101,3 +101,27 @@ La tabla `memoria` se llena en la misma transacción que `eventos`. En la primer
 El escritor conserva un proyecto por ensayo bajo `.grail/<nombre de base>/` junto a SQLite. Guarda una observación por versión y vincula las partidas críticas y rectificadas. Solo confirma en SQLite el ID devuelto por GRAIL después de recuperarlo por categoría exacta. Ante una escritura interrumpida se crea otro proyecto y se reproduce el ensayo. La carpeta anterior queda aislada para diagnóstico. No editar ni sincronizar esas carpetas mientras el escritor esté activo.
 
 `GET /api/memoria` entrega versión, ensayo, pendientes y hasta 30 antecedentes verificados del ensayo activo. La vista lee la última verificación registrada en SQLite. No consulta en vivo el estado del proceso ni certifica la integridad actual de los archivos. Si hay pendientes, oculta los antecedentes hasta ponerse al día. El endpoint es de demostración local, sin autenticación por rol. No exponer a internet.
+
+## Promesas de obra y aprendizaje supervisado
+
+Entra directamente en [Promesas](http://127.0.0.1:8765/#promesas) para capturar el compromiso sin mostrar primero el resumen. La navegación es libre. El registro corresponde al **saldo completo de una partida abierta** del ensayo al corte simulado del 15 de abril. No equivale a la recepción contractual H05.
+
+1. Selecciona partida, responsable, rol y fechas. El inicio es también la fecha de necesidad de materiales. Indica personal previsto y confirmado, productividad previa en unidades por hora-persona, presupuesto, pedido, restricciones y referencia de evidencia. Para P165 se sugiere el avance aceptado dividido por las horas acumuladas.
+2. Al guardar, el servidor congela los datos, la versión base, el fin previsto por el motor y la predicción disponible. Las importaciones posteriores no reescriben esa fotografía. Se permite una promesa abierta por partida y ensayo.
+3. Verifica el saldo completo con fecha de aceptación, referencia del acta y código del verificador. El cierre es definitivo. Una aceptación posterior a la meta se etiqueta como incumplimiento. Sin aceptación documentada el registro queda pendiente, incluso si venció el plazo. Los roles y las referencias son declarativos en este MVP.
+4. En Bitácora, revisa la emisión y la verificación. GRAIL las relaciona con la misma entidad de promesa y su partida. La identidad y el texto libre quedan en SQLite. El reinicio aísla las promesas anteriores y conserva el historial.
+5. Descarga los ejemplos del ensayo en m² para evaluación supervisada. Se separan entradas originales y resultado. Quedan fuera los casos abiertos. Esta selección excluye trabajos nunca aceptados y puede sesgar una evaluación. No se reentrena automáticamente con estos ejemplos.
+
+### Instalar el modelo sintético opcional
+
+Desde la raíz del clon, con Python 3.12 y uv, utiliza un destino nuevo en el primer comando.
+
+```bash
+uv run --python 3.12 --with-requirements confiabilidad/requirements.txt python confiabilidad/experimento.py .local/simulacion-v2
+mkdir -p mvp/.local
+cp .local/simulacion-v2/modelo_plazo.json mvp/.local/
+```
+
+El panel usa la misma inferencia logística calibrada que el experimento, sin importar scikit-learn en el servidor. La copia local queda fuera de Git. Se guarda la versión y huella SHA-256 del modelo utilizado. Solo se habilita en la simulación DEMO-01 para m², jornadas de ocho horas, 7 a 28 días entre inicio y meta, equipos de 6, 8 o 12 personas con hasta dos faltantes, productividad de 0,11 a 0,35 m²/HH y capacidad prevista entre 0,79 y 1,57 veces el saldo. Estos límites aproximan los rangos del generador. La simulación se entrenó con terminaciones ficticias y su transferencia a otras actividades no está validada. El índice nunca cambia los cálculos o autorizaciones del motor.
+
+Sin modelo compatible se puede registrar y verificar igualmente. Los datos de una obra real requieren evaluación independiente, identidad, validación documental y controles de acceso antes de uso operativo.

@@ -10,6 +10,8 @@ def send(method,path,body=b''):
     headers={'Cache-Control':'no-store'}
     if name:headers['Content-Disposition']='attachment; filename="'+name+'"'
     return Response(data,media_type=mime,status_code=code,headers=headers)
+@app.get('/api/promesas/ejemplos')
+def ejemplos():return send('GET','/api/promesas/ejemplos')
 @app.get('/api/memoria')
 def memoria():return send('GET','/api/memoria')
 @app.get('/api/estado')

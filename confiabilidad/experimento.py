@@ -2,8 +2,6 @@
 import argparse
 import csv
 import json
-from datetime import date
-from math import exp
 from pathlib import Path
 
 from sklearn.linear_model import LogisticRegression
@@ -11,17 +9,7 @@ from sklearn.metrics import brier_score_loss
 
 from datos import DIMENSIONES, SEMILLA, etiquetas, simular
 
-VARIABLES = ("capacidad_confirmada", "fraccion_confirmada", "pedido_confirmado",
-             "bloqueo", "inverso_jornadas")
-
-
-def entradas(p):
-    """Admite la fotografía en memoria o una fila de promesas.csv."""
-    dias = (date.fromisoformat(str(p["meta"])) - date.fromisoformat(str(p["necesidad"]))).days
-    equipo = int(p["equipo_confirmado"])
-    capacidad = dias * 8 * equipo * float(p["rendimiento_previo"]) / float(p["cantidad_m2"])
-    return [capacidad, equipo / int(p["equipo_plan"]), int(p["pedido_confirmado"]),
-            int(p["bloqueo"]), 1 / dias]
+from inferencia import VARIABLES, entradas, indice
 
 
 def entrenar(filas):
@@ -38,14 +26,6 @@ def entrenar(filas):
                 intercepto=float(ajuste.intercept_[0] + factor * modelo.intercept_[0]),
                 pesos=dict(zip(VARIABLES, (factor * modelo.coef_[0]).tolist())),
                 frecuencia=sum(y) / len(y))
-
-
-def indice(p, modelo):
-    """Puntuación experimental 0–100. Solo para el simulador SYN."""
-    if not p["obra_id"].startswith("SYN-") or modelo["version"] != "plazo-sintetico-v2":
-        raise ValueError("Modelo exclusivo de las obras sintéticas SYN")
-    z = modelo["intercepto"] + sum(modelo["pesos"][k] * v for k, v in zip(VARIABLES, entradas(p)))
-    return 100 / (1 + exp(-z))
 
 
 def evaluar(filas, modelo):

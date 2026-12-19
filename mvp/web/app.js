@@ -13,8 +13,8 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={resumen:'Resumen',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',registro:'Bitácora'};
-let data,c,s,tab='resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
+pages={resumen:'Resumen',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+let data,c,s,tab=location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
  if(x)timer=setTimeout(()=>aviso(''),8500);
@@ -35,7 +35,7 @@ async function cargar(res){
 }
 async function action(accion,args={}){
  const res=await api('accion',{accion,...args});
- if(accion==='reiniciar'){sel='P165';find='';filter='todas';files=[];rol='consulta';motivo='';tab='resumen'}
+ if(accion==='reiniciar'){sel='P165';find='';filter='todas';files=[];rol='consulta';motivo='';tab=tab==='promesas'?'promesas':'resumen'}
  if(accion==='dotacion')motivo='';
  await cargar(res);aviso(data.historial[0].tipo+' · versión '+data.version);
 }
@@ -43,7 +43,8 @@ function go(key){tab=key;aviso('');render();window.scrollTo(0,0)}
 function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
- $('#content').innerHTML=({resumen,partidas,importar,escenarios,registro})[tab]();
+ $('#content').innerHTML=({resumen,partidas,importar,escenarios,promesas,registro})[tab]();
+ if(tab==='promesas')prepararPromesa();
  if(tab==='registro')leerMemoria($('#memoria'));
  if(tab==='partidas'){listado();$('#buscar').oninput=e=>{find=e.target.value;listado()};$('#filtro').onchange=e=>{filter=e.target.value;listado()}}
  if(tab==='importar'&&$('#archivos')){
@@ -204,6 +205,8 @@ async function leerMemoria(panel){
   const resumen=e=>`<div class="ledger sp"><b>v${e.version} · ${esc(e.evento)}</b>
    ${row('Utilidad proyectada',money(e.utilidad))}${row('Entrega',date(e.entrega))}
    ${row('Partidas críticas',esc(e.criticas.join(', ')||'Sin partidas críticas'))}
+   ${e.promesa?row('Promesa · '+esc(e.promesa.partida),e.promesa.aceptacion?
+    (e.promesa.plazo?'En plazo':'Fuera de plazo')+' · '+esc(e.promesa.aceptacion):'Meta '+esc(e.promesa.meta)):''}
    <small>Fuente · ${esc(e.categoria)} · ${esc(e.observacion)}</small></div>`;
   panel.innerHTML=tag('Verificada · v'+memoria.version)+resumen(actual)+
    (previos.length?`<details><summary>Antecedentes del ensayo (${previos.length})</summary>${previos.map(resumen).join('')}</details>`:'');
@@ -223,7 +226,7 @@ async function correr(f){
 }
 document.addEventListener('click',ev=>{
  const el=ev.target.closest('button,[data-p]');
- if(!el||!data||el.disabled)return;
+ if(!el||!data||el.disabled||el.type==='submit'&&el.form)return;
  correr(async()=>{
   const {go:key,p,n,action:a}=el.dataset;
   if(key)return go(key);
@@ -246,7 +249,7 @@ document.addEventListener('click',ev=>{
   }
   if(el.id==='cancelar')return elegir([]);
   if(el.id==='aplicar'&&prev?.token){
-   const res=await api('aplicar',{token:prev.token});files=[];motivo='';tab='resumen';await cargar(res);window.scrollTo(0,0);aviso('Carga aplicada. Verifica la utilidad, el plazo y la ruta.');return
+   const res=await api('aplicar',{token:prev.token});files=[];motivo='';tab=tab==='promesas'?'promesas':'resumen';await cargar(res);window.scrollTo(0,0);aviso('Carga aplicada. Verifica la utilidad, el plazo y la ruta.');return
   }
   if(el.id==='reset'&&confirm('¿Volver al cierre original con 8 personas? El historial de ensayos se conserva.'))return action('reiniciar',{confirmar:'NUEVO_ENSAYO'});
   if(el.id==='tension'){stress=stress?null:await api('tension');if(stress&&stress.version!==data.version){await cargar();throw Error('El cierre cambió. Vuelve a probar.')}render();return}
@@ -266,3 +269,82 @@ function formulario(r){
  <div class="cols">${r.duracion?field('avance','Avance',r.avance):''}${field('ac_clp','Costo real',r.ac)}${r.duracion?field('etc_clp','Costo pendiente',r.etc):''}${r.duracion&&r.id!=='P165'?field('dias_restantes','Días restantes',r.duracion):''}</div>
  <button class="primary sp" id="ensayar" data-id="${r.id}">Calcular impacto →</button></details>`
 }
+
+function promesas(){
+ const abiertas=c.partidas.filter(r=>r.avance<r.total&&!data.promesas.some(p=>p.partida===r.id&&!p.resultado));
+ const opcion=r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${r.id} · ${esc(r.nombre)}</option>`;
+ const condicion=(k,t)=>`<label>${t}<select name="${k}" required><option value="">Seleccionar</option><option value="si">Sí</option><option value="no">No</option></select></label>`;
+ return title('Promesas de obra',tag('Ensayo '+s.ronda))+`<div class="cols compromisos">
+ <section class="card"><h2>Registrar compromiso</h2>
+ <p class="muted">Compromete el saldo completo de una partida. El pronóstico se muestra después de registrar la promesa.</p>
+ ${abiertas.length?`<form data-operacion="prometer" class="sp">
+ <label>Partida<select name="partida">${abiertas.map(opcion).join('')}</select></label>
+ <p class="notice" id="saldo"></p>
+ <div class="cols">
+ <label>Responsable<input name="responsable" placeholder="Código del responsable" required minlength="2" maxlength="120"></label>
+ <label>Rol<select name="rol"><option>Administración</option><option>Terreno</option><option>Dirección</option><option>Bodega</option></select></label>
+ <label>Inicio previsto<input type="date" name="necesidad" min="2030-04-16" value="2030-04-16" required></label>
+ <label>Fecha comprometida<input type="date" name="meta" min="2030-04-17" required></label>
+ <label>Personas previstas<input type="number" name="equipo_plan" min="1" max="500" required></label>
+ <label>Personas confirmadas<input type="number" name="equipo_confirmado" min="1" max="500" required></label>
+ <label>Rendimiento previo por HH<input type="number" name="rendimiento_previo" min="0.000001" step="any" required></label>
+ <label>Tope de costo (CLP)<input type="number" name="presupuesto_clp" min="1" required></label>
+ ${condicion('pedido_confirmado','¿Pedido confirmado?')}${condicion('bloqueo','¿Hay restricciones?')}
+ </div><label>Referencia de evidencia<input name="evidencia" required minlength="2" maxlength="120"></label>
+ <button class="primary sp" type="submit">Registrar y evaluar</button></form>`:'<p>No quedan partidas disponibles.</p>'}
+ </section>
+ <div><h2>Seguimiento del ensayo</h2><p class="muted">El índice estima el cumplimiento del plazo de la partida con datos sintéticos. No autoriza decisiones.</p>
+ ${data.promesas.map(fichaPromesa).join('')||'<p class="notice">Aún no se registran compromisos.</p>'}
+ <a class="btn sp" href="/api/promesas/ejemplos" download="ejemplos-simulados.json">Descargar casos verificados en m²</a>
+ </div></div>`;
+}
+function prepararPromesa(){
+ const f=$('form[data-operacion="prometer"]');
+ if(!f)return;
+ function partida(){
+  const r=c.partidas.find(x=>x.id===f.elements.partida.value);
+  $('#saldo').textContent='Saldo · '+num(r.total-r.avance)+' '+r.unidad+' · '+r.zona;
+  f.elements.presupuesto_clp.value=r.etc||'';
+  f.elements.rendimiento_previo.value=r.id==='P165'&&c.hh?(r.avance/c.hh).toFixed(4):'';
+  f.elements.equipo_plan.value=r.id==='P165'?s.personas:'';
+  f.elements.equipo_confirmado.value='';
+  for(const k of ['pedido_confirmado','bloqueo','evidencia','meta'])f.elements[k].value='';
+ }
+ f.elements.partida.onchange=partida;
+ partida();
+}
+function fichaPromesa(p){
+ const r=p.resultado;
+ return `<section class="card sp"><div class="between"><h2>${p.partida} · ${num(p.cantidad)} ${esc(p.unidad)}</h2>
+ ${tag(!r?'Pendiente':r.plazo?'En plazo':'Fuera de plazo',r&&!r.plazo)}</div>
+ <p>${esc(p.responsable)} · ${esc(p.rol)} · v${p.version_emision}</p>
+ ${row('Fecha prometida',p.meta)}${row('Fin según motor al emitir',p.fin_motor)}
+ ${row('Índice experimental de plazo',p.indice==null?'No disponible':num(p.indice,1)+' / 100')}
+ <small>${esc(p.aviso||p.modelo)} · Simulación</small>
+ <details class="sp"><summary>Condiciones originales</summary>
+ ${row('Inicio',p.necesidad)}${row('Dotación confirmada',p.equipo_confirmado+' de '+p.equipo_plan)}
+ ${row('Rendimiento previo',num(p.rendimiento_previo,4)+' '+esc(p.unidad)+'/HH')}
+ ${row('Tope de costo',money(p.presupuesto_clp))}${row('Pedido confirmado',p.pedido_confirmado?'Sí':'No')}
+ ${row('Restricciones',p.bloqueo?'Sí':'No')}${row('Evidencia',esc(p.evidencia))}</details>
+ ${r?`<p class="notice">Aceptación · ${r.aceptacion} · ${r.atraso>0?r.atraso+' días tarde':r.atraso<0?-r.atraso+' días antes':'En la fecha prometida'}</p>
+ <small>${esc(r.acta)} · ${esc(r.verificador)} · v${p.version_cierre}</small>`:
+ `<details class="sp"><summary>Verificar con acta</summary><form data-operacion="verificar_promesa">
+ <input type="hidden" name="id" value="${p.id}">
+ <label>Fecha de aceptación del saldo completo<input type="date" name="aceptacion" min="${p.necesidad}" required></label>
+ <label>Referencia del acta<input name="acta" minlength="2" maxlength="120" required></label>
+ <label>Verificado por<input name="verificador" minlength="2" maxlength="120" required></label>
+ <button type="submit" class="primary sp">Confirmar resultado definitivo</button></form></details>`}
+ </section>`;
+}
+document.addEventListener('submit',ev=>{
+ const f=ev.target;
+ if(!f.dataset.operacion)return;
+ ev.preventDefault();
+ const b=Object.fromEntries(new FormData(f));
+ for(const campo of f.querySelectorAll('input[type=number]'))b[campo.name]=campo.valueAsNumber;
+ for(const k of ['pedido_confirmado','bloqueo'])if(k in b)b[k]=b[k]==='si';
+ correr(async()=>{
+  try{await action(f.dataset.operacion,b);window.scrollTo(0,0)}
+  catch(e){aviso(e.message,true)}
+ });
+});
