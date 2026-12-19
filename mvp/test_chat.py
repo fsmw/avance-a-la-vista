@@ -68,3 +68,46 @@ class Chat(unittest.TestCase):
             llamar.assert_not_called()
             self.enviar(code=409)
             self.assertEqual(llamar.call_count,1)
+
+    def flujo(self,version=1):
+        import servicio
+        body = json.dumps(dict(modo="chat",version=version,pregunta="¿Conviene reforzar?")).encode()
+        return (json.loads(linea) for linea in servicio.transmitir(body))
+
+    def test_eventos_progresivos(self):
+        with patch.object(gateway,"solicitar",side_effect=[simulacion(12),conclusion(800000)]) as flash:
+            flujo = self.flujo()
+            self.assertEqual(next(flujo)["tipo"],"cierre")
+            self.assertEqual(next(flujo)["tipo"],"consulta")
+            flash.assert_not_called()
+            self.assertEqual(next(flujo)["tipo"],"proveedor")
+            self.assertEqual(next(flujo)["herramientas"],["S05"])
+            simulador = next(flujo)
+            self.assertEqual(simulador["tipo"],"herramienta")
+            self.assertEqual(simulador["datos"]["extension_evitada"],1800000)
+            self.assertNotIn("neto",simulador["datos"])
+            self.assertEqual(flash.call_count,1)
+            resto = list(flujo)
+            self.assertEqual([e["tipo"] for e in resto],["consulta","proveedor","verificacion","resultado"])
+            self.assertEqual(resto[-1]["operacion"]["deepseek"],800000)
+
+    def test_eventos_error_y_version(self):
+        with patch.object(gateway,"solicitar",side_effect=[simulacion(12)]) as flash:
+            self.assertEqual(list(self.flujo(0))[-1]["codigo"],409)
+            flujo = self.flujo()
+            for evento in flujo:
+                if evento["tipo"] == "herramienta":
+                    self.app.accion("dotacion",personas=12)
+            self.assertEqual(evento["codigo"],409)
+            self.assertEqual(flash.call_count,1)
+        with patch.object(gateway,"solicitar",side_effect=gateway.NoDisponible):
+            eventos = list(self.flujo(2))
+            self.assertEqual(eventos[-1]["tipo"],"error")
+            self.assertNotIn("resultado",[e["tipo"] for e in eventos])
+
+    def test_eventos_descartan_neto_invalido(self):
+        with patch.object(gateway,"solicitar",side_effect=[simulacion(12),conclusion(999999),conclusion(800000)]):
+            eventos = list(self.flujo())
+            self.assertIn("correccion",[e["tipo"] for e in eventos])
+            self.assertNotIn("999999",str(eventos))
+            self.assertEqual(eventos[-1]["tipo"],"resultado")

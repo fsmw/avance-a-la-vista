@@ -219,3 +219,11 @@ Con el servidor local y el perfil DeepSeek Flash configurado, abre [Chat](http:/
 El modelo elige entre costos, Terreno, Dirección, Bodega, Administración, memoria GRAIL y el simulador. Puede solicitar una segunda ronda de fuentes. El motor calcula la red, el costo y las fechas. S05 devuelve los componentes de la diferencia. Flash calcula el neto y el servidor contrasta el resultado con la resta de componentes y la diferencia de utilidades. Una inconsistencia activa una corrección o un error visible. El control numérico no garantiza toda la interpretación en lenguaje natural. El registro exportado es una copia local editable.
 
 Cada envío puede generar hasta cinco llamadas externas. Solo usa la obra sintética. Se comparten la consulta, hasta seis preguntas anteriores del hilo, el contexto del cierre y los resultados seleccionados. Las conversaciones se guardan en el navegador por ensayo y se pueden eliminar. La terminal mantiene el contexto durante la sesión. El modo chat requiere Flash y no suplanta un fallo del modelo con una respuesta local. Las decisiones y autorizaciones permanecen en **Decisión**.
+
+## Chat como inicio y ejecución en vivo
+
+[OdinIA](http://127.0.0.1:8765/) abre el chat. Desde la barra lateral puedes revisar el resumen, la investigación H05 y los gemelos. Los enlaces directos como `/#resumen` y `/#controller` siguen disponibles. Abrir la aplicación no consume llamadas a Flash.
+
+Envía la primera consulta sugerida. Durante la espera, **Ejecución en vivo** muestra los eventos del servidor y el tiempo transcurrido. Despliega una herramienta para inspeccionar los datos del cierre. Los pasos dependen de la consulta y pueden terminar en el mismo milisegundo. El texto del modelo se publica completo después de la verificación. Las correcciones quedan registradas sin mostrar el borrador rechazado.
+
+Al terminar, abre **Cronología de la ejecución** o descarga el JSON del hilo. Los eventos se guardan en el navegador al terminar cada turno. Los turnos anteriores a esta función conservan sus fuentes originales. Una conexión interrumpida no se reanuda al recargar.

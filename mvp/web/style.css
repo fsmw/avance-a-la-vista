@@ -53,3 +53,13 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 #escribir{display:flex;align-items:center;gap:8px;border-radius:16px;border:1px solid #aac3ca;margin:8px 4%;padding:8px 12px;box-shadow:0 3px 15px #11344608}
 #escribir textarea{flex:1;min-width:0;border:0;resize:vertical;max-height:145px}.pieChat{text-align:center;margin:2px 4% 12px}.pensando{color:var(--green);font-weight:bold}
 @media(max-width:760px){.dialogo{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 145px);min-height:570px}.dialogo aside{display:flex;gap:6px;padding:7px}.dialogo aside button{margin:0;flex:none;width:auto;max-width:185px}.dialogo aside .over,.dialogo aside small{display:none}.cabChat{padding:10px}.cabChat h2{font-size:16px}#escribir{margin:6px;padding:4px}#mensajes{padding:12px}.pieChat{font-size:11px}}
+.atajosChat{padding:20px 0 12px;border-bottom:1px solid #cbdadd}.atajosChat button{border:none;background:transparent;font-weight:normal;padding:7px 0}
+.actividad{margin:14px 0 6px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:#f8fbfb;font-size:14px}
+.actividad summary{color:var(--green);cursor:pointer;font-weight:bold}.actividad ol{list-style:none;padding:0;margin:14px 0 0 5px}
+.actividad li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;position:relative;padding:0 0 11px 18px;border-left:1px solid #bdd7d2}
+.actividad li>div{min-width:0;flex:1}.actividad li:last-child{padding-bottom:0;border-color:transparent}
+.actividad li:before{position:absolute;left:-5px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--green);content:''}
+#actividadViva li:last-child:before{box-shadow:0 0 0 4px #c6eadf}
+.actividad time{font:12px Mono,monospace;color:var(--dim);white-space:nowrap}.actividad .row{flex-wrap:wrap}
+@media(max-width:760px){.atajosChat{display:none}.actividad{padding:10px}.actividad li{padding-left:11px}.actividad time{font-size:10px}}
+.actividad li details{padding:0}.actividad summary small{margin-left:6px;font-weight:normal;color:var(--dim)}

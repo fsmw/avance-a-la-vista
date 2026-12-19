@@ -156,3 +156,16 @@ La respuesta incluye `version`, `ensayo`, `partida`, `origen`, `aviso`, `memoria
 ```
 
 Se aceptan hasta seis preguntas anteriores de 800 caracteres cada una. Las respuestas anteriores no se reutilizan como evidencia. Se recalcula sobre la versión solicitada. La respuesta incluye `texto`, `fuentes`, `operacion`, `pasos`, `llamadas`, `salida_modelo`, `version`, `ensayo` y `ms`. Cada paso distingue la propuesta original del modelo, la solicitud con los valores predeterminados y los datos devueltos. HTTP 409 indica cambio de versión. HTTP 422 incluye errores de proveedor y respuestas que no superan la verificación.
+
+## Eventos del chat
+
+La web usa `POST /api/chat/eventos` con el mismo cuerpo JSON de chat. `POST /api/controller` sigue entregando una respuesta única para la terminal y otros clientes. El servidor estándar y FastAPI transmiten `application/x-ndjson` sin caché. Desactiva el almacenamiento en búfer del proxy para esta ruta.
+
+Cada línea UTF-8 contiene un objeto. Los fragmentos de red pueden cortar una línea o agrupar varias. Los eventos incluyen `tipo` y el tiempo transcurrido `ms` desde el inicio del agente, excepto los errores.
+
+- `cierre` identifica versión y ensayo.
+- `consulta` y `proveedor` delimitan cada solicitud a Flash. El segundo informa los tokens si están disponibles.
+- `plan` enumera las herramientas seleccionadas. Cada `herramienta` incluye código, partida y datos.
+- `verificacion` inicia el control y `correccion` informa un reintento.
+- `resultado` entrega la respuesta verificada. El navegador registra el fin en la cronología y guarda el resultado por separado.
+- `error` cierra el flujo con `codigo` y `error`. Tras abrir la transmisión HTTP 200, comprueba el evento terminal. Ante código 409 actualiza el cierre. Una desconexión sin resultado implica una consulta incompleta.
