@@ -13,8 +13,8 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={resumen:'Resumen',controller:'Controller',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
-let data,c,s,tab=location.hash==='#controller'?'controller':location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
+pages={resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+let data,c,s,tab=location.hash==='#gemelos'?'gemelos':location.hash==='#controller'?'controller':location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
  if(x)timer=setTimeout(()=>aviso(''),8500);
@@ -43,8 +43,9 @@ function go(key){tab=key;aviso('');render();window.scrollTo(0,0)}
 function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
- $('#content').innerHTML=({resumen,controller,partidas,importar,escenarios,promesas,registro})[tab]();
+ $('#content').innerHTML=({resumen,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
  if(tab==='controller')prepararController();
+ if(tab==='gemelos')prepararGemelos();
  if(tab==='promesas')prepararPromesa();
  if(tab==='registro')leerMemoria($('#memoria'));
  if(tab==='partidas'){listado();$('#buscar').oninput=e=>{find=e.target.value;listado()};$('#filtro').onchange=e=>{filter=e.target.value;listado()}}
@@ -179,8 +180,8 @@ function escenarios(){
  <p class="txt">${c.revision<c.meta?'¿Qué cambiará en terreno para alcanzar la meta?':'Revisar el ritmo al próximo corte.'} El respaldo refleja condiciones verificadas en el ejercicio. No estima una probabilidad estadística.</p>
  <button class="sp" id="tension">${stress?'Cerrar prueba':'Probar 8,5 h/m² sin guardar'}</button>
  ${stress?`<div class="notice sp"><b>Prueba independiente · 8,5 h/m²</b>${stress.escenarios.map(e=>row(e.id+' · '+date(e.entrega),money(e.utilidad))).join('')}</div>`:''}</section>
- <section class="card"><div class="between"><h2>Verificación de condiciones</h2>${tag(Object.keys(s.checks).length+' de 4')}</div><p class="muted">Respuestas simuladas. Bodega informa un faltante base de ${num(c.placa,3)} m² de placa. La reposición está incluida en el costo pendiente inicial.</p>
- ${Object.entries(data.condiciones).map(([k,n])=>`<label class="task"><input type="checkbox" data-check="${k}" ${d||t!=='inicio'?'disabled':''} ${s.checks[k]?'checked':''}>${n}<small>${q[k]}</small></label>`).join('')}
+ <section class="card"><div class="between"><h2>Verificación de condiciones</h2>${btn('gemelos','Ver respuestas por rol','small sp')}${tag(Object.keys(s.checks).length+' de 4')}</div><p class="muted">Respuestas simuladas. Bodega informa un faltante base de ${num(c.placa,3)} m² de placa. La reposición está incluida en el costo pendiente inicial.</p>
+ ${Object.entries(data.condiciones).map(([k,n])=>`<label class="task"><input type="checkbox" data-check="${k}" ${d||t!=='inicio'||Object.values(s.reportes||{}).some(r=>r.clave===k)?'disabled':''} ${s.checks[k]?'checked':''}>${n}<small>${q[k]}</small></label>`).join('')}
  </section></div>
  <section class="card"><div class="between"><h2>Decisión de jefatura · ${c.id}</h2>${tag(t==='inicio'?'16 abr · 06:15':t==='vencida'?'Oferta vencida':'18 abr · 15:01',t!=='inicio')}</div>
  ${d?`<p><b>${d.resultado==='aprobar'?'Aprobada':'Rechazada'}.</b> ${esc(d.motivo)}</p>
@@ -217,6 +218,7 @@ function registro(){
  return title('Bitácora de ensayos',tag('Versión '+data.version))+`<section class="card"><h2>Memoria GRAIL · Ensayo ${s.ronda}</h2><div id="memoria" aria-live="polite">Consultando observaciones…</div></section>
  <section class="card sp"><h2>Últimos eventos</h2><p class="muted">Hasta 30 registros · hora del servidor en UTC · el nuevo ensayo conserva el historial.</p>
  ${data.historial.map(e=>`<div class="ledger sp"><div class="between"><b>v${e.version} · ${e.tipo}</b><small>${e.fecha} UTC</small></div>
+ ${e.detalle.gemelo?`<small>Respaldo · ${esc(e.detalle.referencia)}</small>`:''}
  ${e.detalle.motivo?`<p>${esc(e.detalle.motivo)}</p>`:''}
  ${e.detalle.impacto?`<details><summary>Utilidad ${diff(e.detalle.impacto.utilidad)} · ${e.detalle.impacto.dias} días · ver detalle</summary>${impacto(e.detalle.impacto)}${e.detalle.filas?cambios(e.detalle.filas):''}</details>`:''}</div>`).join('')}</section>`
 }
@@ -230,7 +232,7 @@ document.addEventListener('click',ev=>{
  if(!el||!data||el.disabled||el.type==='submit'&&el.form)return;
  correr(async()=>{
   const {go:key,p,n,action:a}=el.dataset;
-  if(key)return go(key);
+  if(key){if(key==='gemelos'&&tab==='escenarios')sel='P165';return go(key)}
   if(p){
    const same=tab==='partidas',y=same?$('#lista').scrollTop:0;
    sel=p;if(!same){find='';filter='todas';go('partidas')}else render();
@@ -351,7 +353,7 @@ document.addEventListener('submit',ev=>{
 });
 
 function controller(){
- const ejemplos=['¿Qué utilidad y fecha de entrega proyectamos?','¿Qué partidas controlan el atraso?',
+ const ejemplos=['¿Qué utilidad y fecha de entrega proyectamos?','¿Qué reportan los cuatro gemelos de P165?','¿Cuánta placa falta según bodega en P165?','¿Qué partidas controlan el atraso?',
   '¿Conviene reforzar P165 con 12 personas?','¿Qué falta para aprobar la decisión?',
   '¿Se cumplieron las promesas de P165?','¿Qué cambios registró GRAIL?'];
  return title('Controller de obra',tag('Solo lectura · v'+data.version))+`
@@ -371,7 +373,7 @@ function controller(){
 }
 async function prepararController(){
  const form=$('#consulta'),selector=$('#proveedor'),campo=$('#pregunta'),panel=$('#respuesta'),nota=$('#privacidad');
- const nombres={cierre:'Resultado proyectado',ruta:'Ruta crítica',alternativas:'Alternativas de P165',
+ const nombres={gemelos:'Gemelos de obra',cierre:'Resultado proyectado',ruta:'Ruta crítica',alternativas:'Alternativas de P165',
  partida:'Detalle de partida',decision:'Decisión de jefatura',promesas:'Compromisos',memoria:'Memoria verificada'};
  document.querySelectorAll('.sugerencia').forEach(el=>el.onclick=()=>{campo.value=el.textContent;campo.focus()});
  selector.onchange=()=>{
@@ -401,4 +403,63 @@ async function prepararController(){
    opcion.dataset.externo=String(p.externo);selector.add(opcion);
   }
  }catch{nota.textContent='No se pudieron cargar proveedores. Puedes usar las reglas locales.'}
+}
+
+function gemelos(){
+ const opciones=c.partidas.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.id} · ${esc(p.nombre)}</option>`).join('');
+ return title('Gemelos de obra',tag('Roles simulados · v'+data.version))+`
+ <div class="stack">
+ <section class="card between filtros-rol">
+ <label>Partida <select id="frente">${opciones}</select></label>
+ <label>Vista <select id="perfil"><option value="">Los cuatro roles</option>
+ <option value="direccion">Dirección de obra</option><option value="administracion">Administración</option>
+ <option value="terreno">Jefatura de terreno</option><option value="bodega">Bodega</option></select></label>
+ ${btn('escenarios','Decisión de P165 →','small')}</section>
+ <div class="between"><div id="cobertura" class="line" aria-live="polite"></div>
+ <button class="small" id="refrescarGemelos" type="button">Actualizar memoria</button></div>
+ <div class="cols" id="fichas"></div></div>`;
+}
+let perfilGemelo='';
+function prepararGemelos(){
+ const frente=$('#frente'),perfil=$('#perfil'),fichas=$('#fichas'),estado=$('#cobertura');
+ perfil.value=perfilGemelo;
+ let secuencia=0;
+ async function actualizar(){
+  const turno=++secuencia;
+  sel=frente.value;perfilGemelo=perfil.value;
+  const filtro=perfil.value?'&rol='+perfil.value:'';
+  estado.textContent='Consultando el cierre…';fichas.replaceChildren();
+  try{
+   const r=await api('gemelos?partida='+sel+filtro);
+   if(!fichas.isConnected||turno!==secuencia)return;
+   if(r.version!==data.version||r.ensayo!==s.ronda){estado.textContent='El cierre cambió. Recarga la página.';return}
+   const resumen=r.partida==='P165'?Object.keys(s.checks).length+' de 4 respaldos del refuerzo confirmados':'Consulta de partida · los respaldos del refuerzo corresponden a P165';
+   estado.innerHTML=`<b>${resumen}</b>${tag('GRAIL · '+esc(r.memoria),r.memoria!=='Verificada')}`;
+   fichas.innerHTML=r.fichas.map(f=>`<section class="card gemelo">
+    <div class="between"><h2>${esc(f.nombre)}</h2>${tag(esc(f.estado),['Bloqueado','Por verificar','Oferta vencida'].includes(f.estado))}</div>
+    <p class="sp">${esc(f.tarea)}</p>
+    <div class="sp">${f.datos.map(([k,v])=>row(esc(k),esc(v))).join('')}</div>
+    <small class="sp">${esc(f.fuente)}</small>
+    ${f.historial.length?`<details class="sp"><summary>Historial de GRAIL</summary>
+    <small>Los antecedentes no sustituyen la verificación vigente.</small>
+    ${f.historial.map(h=>`<small>v${h.version} · ${esc(h.estado)} · ${esc(h.observacion)}</small>`).join('')}</details>`:''}
+    ${f.control?`<details class="sp"><summary>Registrar respuesta</summary>
+    <form data-gemelo="${f.rol}" data-clave="${f.control.clave}">
+    <label>${esc(f.control.pregunta)}<select name="respuesta" required>
+    <option value="">Selecciona una respuesta</option><option value="si">Sí, confirmado</option>
+    <option value="no">No, hay un bloqueo</option><option value="desconocido">Por verificar</option></select></label>
+    <label>Referencia o motivo<input name="referencia" required minlength="2" maxlength="120" placeholder="Folio, vale o antecedente pendiente"></label>
+    <button type="submit" class="primary sp">Guardar respuesta</button></form></details>`:''}
+    </section>`).join('');
+  }catch(e){if(turno===secuencia)estado.textContent=e.message}
+ }
+ frente.onchange=perfil.onchange=actualizar;
+ $('#refrescarGemelos').onclick=actualizar;
+ fichas.onsubmit=ev=>{
+  ev.preventDefault();
+  const f=ev.target;
+  const b={...f.dataset,partida:frente.value,...Object.fromEntries(new FormData(f))};
+  correr(()=>action('responder_gemelo',b));
+ };
+ actualizar();
 }

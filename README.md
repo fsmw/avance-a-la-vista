@@ -69,3 +69,7 @@ Sigue la [guía local del MVP](mvp/README.md) para instalar los datos privados y
 ### Registro de promesas
 
 Abre [Promesas](http://127.0.0.1:8765/#promesas) con el servidor local activo. El MVP registra el saldo comprometido, conserva las condiciones de emisión y compara la fecha prometida con el acta de aceptación. El [modelo local opcional](mvp/README.md#instalar-el-modelo-sintético-opcional) estima un índice experimental de plazo para casos sintéticos compatibles. La exportación de ejemplos verificados no modifica el modelo.
+
+### Gemelos digitales de obra
+
+En [Gemelos](http://127.0.0.1:8765/#gemelos) puedes consultar una partida desde Dirección, Administración, Terreno y Bodega. Cada rol muestra sus datos, una comprobación y la fuente. En P165 puedes registrar respuestas simuladas vinculadas a la decisión de refuerzo. El controller admite preguntas como «¿Qué reportan los cuatro gemelos de P165?» o «¿Qué material falta en Bodega para P165?». Consulta la [guía de ensayo](mvp/README.md#gemelos-de-obra).

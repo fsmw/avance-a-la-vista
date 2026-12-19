@@ -3,6 +3,7 @@ from contextlib import closing
 import sqlite3
 
 import gateway
+import gemelos
 import memoria
 import verificador
 
@@ -141,7 +142,30 @@ def consultar(db, panel_fn, b):
         raise ValueError("Consulta por utilidad, entrega, ruta, dotación, una partida, promesas, decisiones o memoria.")
     if partida and partida != "P165" and "alternativas" in temas and "partida" not in temas:
         temas = ["partida", *temas]
-    bloques = [responder_tema(t, panel, recuerdos, partida) for t in temas]
+    bloques = []
+    for tema in temas:
+        if tema != "gemelos":
+            bloques.append(responder_tema(tema, panel, recuerdos, partida))
+            continue
+        rol = verificador.rol_consulta(pregunta)
+        vista = gemelos.proyectar(panel, recuerdos, partida or "P165", rol)
+        for ficha in vista["fichas"]:
+            titulo = f"{ficha['nombre']} · {vista['partida']} · {ficha['estado']}"
+            lineas = [titulo, ficha["tarea"]]
+            if rol:
+                lineas.extend(f"{k} · {valor}" for k, valor in ficha["datos"])
+                for registro in ficha["historial"]:
+                    lineas.append(f"Historial GRAIL · v{registro['version']} · {registro['estado']} · "
+                                  f"{registro['observacion']}")
+            else:
+                for k, valor in ficha["datos"]:
+                    if k in ("Recepción H05", "Costo pendiente", "Saldo") or (
+                            "faltante" in k and not valor.startswith("0.000 ")):
+                        lineas.append(f"{k} · {valor}")
+            if ficha["control"] and ficha["estado"] != "Confirmado":
+                lineas.append(ficha["control"]["pregunta"])
+            bloques.append(dict(tema=tema, texto="\n".join(lineas),
+                                fuente=f"{ficha['fuente']} · v{version}"))
     # No mantener abierta la transacción de lectura durante la inferencia.
     with closing(sqlite3.connect(db)) as con:
         if con.execute("SELECT MAX(version) FROM eventos").fetchone()[0] != version:

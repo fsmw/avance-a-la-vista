@@ -108,3 +108,15 @@ Usar el identificador de la promesa devuelta y la versión vigente para cerrar.
 ```
 
 Devuelve `obra`, `version`, `ensayo`, `origen`, `aviso` y `bloques` de tema, texto y fuente. Si la versión cambia durante la consulta responde 409. Recarga el cierre antes de preguntar otra vez. Una consulta fuera de alcance o con partida inexistente devuelve 422. Se debe mostrar el aviso de respaldo local cuando corresponda.
+
+## Gemelos de obra
+
+`GET /api/gemelos?partida=P165&rol=bodega` devuelve la versión, ensayo, partida, estado de memoria y fichas filtradas en el servidor. Sin rol devuelve las cuatro vistas. La partida predeterminada es P165. Las parejas válidas de rol y condición son `direccion/facultad`, `administracion/fabrica`, `terreno/personal` y `bodega/material`.
+
+Para registrar una respuesta simulada utiliza `POST /api/accion` con la versión vigente:
+
+```json
+{"version":1,"accion":"responder_gemelo","gemelo":"bodega","partida":"P165","clave":"material","respuesta":"no","referencia":"Vale de reposición pendiente"}
+```
+
+Se admiten `si`, `no` y `desconocido`. Cada respuesta incrementa la versión y se encola para GRAIL. Un cruce de funciones devuelve 403, una versión obsoleta o un refuerzo cerrado devuelve 409 y una respuesta inválida devuelve 422. El rol declarado representa una simulación, sin control de identidad.

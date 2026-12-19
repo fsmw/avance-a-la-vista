@@ -12,6 +12,8 @@ def send(method,path,body=b''):
     return Response(data,media_type=mime,status_code=code,headers=headers)
 @app.get('/api/promesas/ejemplos')
 def ejemplos():return send('GET','/api/promesas/ejemplos')
+@app.get('/api/gemelos')
+def gemelos(request:Request):return send('GET','/api/gemelos?'+request.url.query)
 @app.get('/api/proveedores')
 def proveedores():return send('GET','/api/proveedores')
 @app.post('/api/controller')
