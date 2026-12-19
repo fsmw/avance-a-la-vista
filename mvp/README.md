@@ -205,3 +205,17 @@ El perfil `deepseek` del [ejemplo](proveedores.example.json) usa `deepseek-flash
 4. En un ensayo nuevo, confirma capacidad de doce personas y revisa la siguiente versión. Comprueba el déficit de rendimiento, la reposición de placa y el beneficio proyectado. Una confirmación después de un bloqueo genera una pregunta por el respaldo del cambio cuando GRAIL sincroniza ambas versiones. Vuelve a ejecutar el ciclo para incorporar memoria recién sincronizada.
 
 Cada ciclo externo hace hasta dos solicitudes facturables. Solo para la demo sintética, envía fase, versión, ensayo, partida, alertas, estados, indicadores de las fichas, simulación y contrastes resumidos, incluidos los cambios de estado relevantes. Excluye archivos, folios libres, responsables, órdenes de compra e identificadores de GRAIL. Los planes inválidos activan la revisión local con aviso. El informe es temporal. No confirma evidencia, registra actas ni autoriza gasto.
+
+## Chat de obra con evidencia de ejecución
+
+Con el servidor local y el perfil DeepSeek Flash configurado, abre [Chat](http://127.0.0.1:8765/#chat). También puedes ejecutar `python3 conversar.py` desde `mvp/` con el servidor en 8765 para usar el agente desde una terminal. Ambos clientes invocan el mismo backend Python. La interfaz web usa HTML, CSS y JavaScript. El agente funciona sin abrir esa interfaz.
+
+### Prueba para el jurado
+
+1. En un ensayo nuevo pregunta «¿Conviene pasar de 8 a 12 personas en P165? Calcula el beneficio neto y revisa riesgos». Abre **Ver ejecución y fuentes**. Inspecciona las herramientas elegidas, los parámetros, el resultado de S05, la salida de Flash y los identificadores de las llamadas. Descarga el JSON.
+2. Pregunta «¿Y si solo tengo 6?». La base sigue siendo ocho personas. Los netos esperados son +$800.000 para doce y −$880.000 para seis.
+3. Importa y confirma `04_ruta.xlsx` en un ensayo de prueba. Repite la primera pregunta. P040 controla la entrega. El refuerzo de P165 no evita extensión y el neto esperado es −$1.000.000.
+
+El modelo elige entre costos, Terreno, Dirección, Bodega, Administración, memoria GRAIL y el simulador. Puede solicitar una segunda ronda de fuentes. El motor calcula la red, el costo y las fechas. S05 devuelve los componentes de la diferencia. Flash calcula el neto y el servidor contrasta el resultado con la resta de componentes y la diferencia de utilidades. Una inconsistencia activa una corrección o un error visible. El control numérico no garantiza toda la interpretación en lenguaje natural. El registro exportado es una copia local editable.
+
+Cada envío puede generar hasta cinco llamadas externas. Solo usa la obra sintética. Se comparten la consulta, hasta seis preguntas anteriores del hilo, el contexto del cierre y los resultados seleccionados. Las conversaciones se guardan en el navegador por ensayo y se pueden eliminar. La terminal mantiene el contexto durante la sesión. El modo chat requiere Flash y no suplanta un fallo del modelo con una respuesta local. Las decisiones y autorizaciones permanecen en **Decisión**.
