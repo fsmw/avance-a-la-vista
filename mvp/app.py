@@ -12,6 +12,12 @@ def send(method,path,body=b''):
     return Response(data,media_type=mime,status_code=code,headers=headers)
 @app.get('/api/promesas/ejemplos')
 def ejemplos():return send('GET','/api/promesas/ejemplos')
+@app.get('/api/proveedores')
+def proveedores():return send('GET','/api/proveedores')
+@app.post('/api/controller')
+def consulta(datos:dict):
+    import json
+    return send('POST','/api/controller',json.dumps(datos).encode())
 @app.get('/api/memoria')
 def memoria():return send('GET','/api/memoria')
 @app.get('/api/estado')

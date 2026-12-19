@@ -125,3 +125,34 @@ cp .local/simulacion-v2/modelo_plazo.json mvp/.local/
 El panel usa la misma inferencia logística calibrada que el experimento, sin importar scikit-learn en el servidor. La copia local queda fuera de Git. Se guarda la versión y huella SHA-256 del modelo utilizado. Solo se habilita en la simulación DEMO-01 para m², jornadas de ocho horas, 7 a 28 días entre inicio y meta, equipos de 6, 8 o 12 personas con hasta dos faltantes, productividad de 0,11 a 0,35 m²/HH y capacidad prevista entre 0,79 y 1,57 veces el saldo. Estos límites aproximan los rangos del generador. La simulación se entrenó con terminaciones ficticias y su transferencia a otras actividades no está validada. El índice nunca cambia los cálculos o autorizaciones del motor.
 
 Sin modelo compatible se puede registrar y verificar igualmente. Los datos de una obra real requieren evaluación independiente, identidad, validación documental y controles de acceso antes de uso operativo.
+
+## Controller de obra y proveedores compatibles con OpenAI
+
+Con el [panel local](http://127.0.0.1:8765/#controller) activo, elige **Controller**. El modo inicial usa reglas locales. Admite consultas de una partida por vez y no modifica la obra. Para probar el flujo, pregunta por la utilidad, compara las dotaciones de P165, confirma el archivo 04 y repite la comparación. La nueva respuesta debe identificar P040 y explicar por qué reforzar P165 ya no adelanta la recepción.
+
+### Configuración del servidor
+
+Desde `mvp/`, crea `.local/proveedores.json` siguiendo [el ejemplo](proveedores.example.json). Incluye únicamente los proveedores autorizados. Un perfil para un servidor Ollama que ya tenga el modelo instalado puede ser:
+
+```json
+{
+  "ollama": {
+    "base": "http://127.0.0.1:11434/v1",
+    "modelo": "qwen2.5-coder:7b",
+    "esquema": true,
+    "timeout": 60
+  }
+}
+```
+
+- Cada alias elige una URL base terminada en `/v1` y un modelo. El gateway usa `POST /chat/completions`, sin streaming ni redirecciones. Solo admite HTTP sin TLS en loopback. El timeout de socket acepta de 1 a 90 segundos.
+- En perfiles autenticados, `clave_env` contiene el **nombre** de una variable de entorno del proceso servidor. No pongas claves en JSON ni en el navegador. No hay carga automática de archivos .env.
+- `esquema: true` solicita JSON Schema estricto. De forma predeterminada se pide un objeto JSON. Para endpoints sin soporte de formato usa `json: false` y desactiva `esquema`. Con `limitar_tokens: false` se omite `max_tokens`. Un proveedor incompatible activa las reglas locales.
+- Si seleccionas un proveedor externo, recibirá la pregunta íntegra, versión, ensayo, código de partida y las instrucciones de clasificación. No escribas secretos ni información personal. El servidor no envía archivos, filas del cierre, textos de evidencia, responsables ni historiales automáticamente. No hay reenvío automático entre proveedores.
+- Los perfiles se leen del disco. Vuelve a abrir la pestaña Controller para refrescar la lista. Si faltan o hay un error de configuración, puedes consultar por reglas.
+
+### Qué verifica la aplicación
+
+El agente selecciona herramientas de lectura para cierre, ruta, alternativas de P165, partida, promesas, memoria o decisión. El modelo devuelve un plan acotado con referencias a temas. El servidor rechaza campos adicionales, versiones incorrectas, partidas distintas o temas inválidos. Un plan no puede aportar cifras, prosa ni autorizaciones. El servidor construye la respuesta y las citas desde la misma fotografía de SQLite y el cálculo del motor. Antes de responder comprueba que siga vigente. El control de GRAIL usa las referencias ya sincronizadas del ensayo y comprueba su categoría y los valores de la última versión.
+
+La interfaz identifica quién seleccionó los temas y avisa si se descartó la propuesta. Cada pregunta es independiente. La clasificación puede omitir matices. Sin soporte para escritura, ejecución de instrucciones, herramientas arbitrarias o evaluación de textos libres generados por un LLM. Mantener el servidor en localhost mientras no tenga autenticación ni permisos reales.

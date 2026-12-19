@@ -1,6 +1,6 @@
 # OdinIA · Arquitectura de conocimiento y control de obra
 
-El MVP 0.2 sincroniza eventos confirmados con GRAIL mediante el [proyector local](../mvp/README.md#memoria-de-obra-con-grail). El contexto por rol, los gemelos y la generación con proveedores externos siguen en diseño.
+El MVP 0.2 sincroniza eventos confirmados con GRAIL mediante el [proyector local](../mvp/README.md#memoria-de-obra-con-grail). El controller de lectura ya admite selección de temas mediante proveedores compatibles con OpenAI. El servidor genera los textos a partir de fuentes verificadas. El contexto por rol y los gemelos siguen en diseño.
 
 ## Decisión
 
