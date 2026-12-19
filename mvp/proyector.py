@@ -17,7 +17,20 @@ def observacion(version, ensayo, fecha, tipo, resumen):
     evento = f"EVENTO_V{version}"
     entidades = [dict(name=evento, type="EVENTO", description=tipo)]
     enlaces = []
-    for partida in sorted(set(r["criticas"] + r["partidas"])):
+    partidas = set(r["criticas"] + r["partidas"])
+    if "promesa" in r:
+        p = r["promesa"]
+        partidas.add(p["partida"])
+        nombre = "PROMESA_" + p["id"].upper()
+        entidades.append(dict(name=nombre, type="PROMESA",
+                              description=f"Compromiso de {p['partida']} al {p['meta']}"))
+        enlaces.extend([
+            dict(source=nombre, target=p["partida"], relationship_type="SOBRE",
+                 description="Alcance comprometido de la partida"),
+            dict(source=nombre, target=evento,
+                 relationship_type="VERIFICADA_EN" if "plazo" in p else "EMITIDA_EN",
+                 description=tipo)])
+    for partida in sorted(partidas):
         entidades.append(dict(name=partida, type="PARTIDA",
                               description=servicio.m.base[partida]["nombre"]))
         for campo, relacion in [("criticas", "CRITICA_EN"), ("partidas", "RECTIFICADA_EN")]:

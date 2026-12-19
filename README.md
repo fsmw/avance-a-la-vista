@@ -65,3 +65,7 @@ Comenzaremos con compromisos y resultados sintéticos para probar el entrenamien
 ## Ejecutar el MVP con GRAIL
 
 Sigue la [guía local del MVP](mvp/README.md) para instalar los datos privados y arrancar `iniciar.py --grail`. En **Bitácora** puedes consultar las observaciones verificadas del ensayo actual. La [arquitectura](docs/ARQUITECTURA.md) describe las siguientes etapas de integración.
+
+### Registro de promesas
+
+Abre [Promesas](http://127.0.0.1:8765/#promesas) con el servidor local activo. El MVP registra el saldo comprometido, conserva las condiciones de emisión y compara la fecha prometida con el acta de aceptación. El [modelo local opcional](mvp/README.md#instalar-el-modelo-sintético-opcional) estima un índice experimental de plazo para casos sintéticos compatibles. La exportación de ejemplos verificados no modifica el modelo.

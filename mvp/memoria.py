@@ -28,6 +28,12 @@ def encolar(con, version, estado, detalle):
                    entrega=calculo["entrega"], utilidad=calculo["utilidad"],
                    criticas=calculo["criticas"], personas=estado["personas"],
                    partidas=sorted({f["id"] for f in detalle.get("filas", [])}))
+    if "promesa" in detalle:
+        p = detalle["promesa"]
+        campos = ("id", "partida", "meta", "cantidad", "unidad", "indice", "modelo",
+                  "aceptacion", "plazo", "atraso", "equipo_plan", "equipo_confirmado",
+                  "necesidad", "presupuesto_clp", "rendimiento_previo", "pedido_confirmado", "bloqueo")
+        resumen["promesa"] = {k:p[k] for k in campos if k in p}
     con.execute("INSERT INTO memoria(version,ensayo,proyecto,resumen) VALUES(?,?,?,?)",
                 (version, ensayo, proyecto, json.dumps(resumen)))
 

@@ -80,3 +80,19 @@ Para un 403 revisar el rol simulado. Para un 409 volver a leer el panel y pedir 
 ## Prueba de integración
 
 Francisco abre un ensayo temporal, Patricio propone una cifra oculta de P019 y Fernando valida el valor en la API. La pantalla debe mostrar exactamente el mismo resultado antes y después de confirmar. Recargar y verificar la versión aplicada. Intentar confirmar de nuevo la vista anterior debe devolver 409. Tras el reinicio, comprobar $43.926.426 y 4 de septiembre. Si falla la conexión desde la rama de Francisco, usar la interfaz incluida con el mismo motor. No depender del resto del equipo para ejecutar la demostración.
+
+## Promesas de obra
+
+`GET /api/estado` incluye `promesas` del ensayo vigente. Enviar `POST /api/accion` con versión actual. Las dos acciones incrementan la versión, invalidan las vistas previas pendientes y conservan los cálculos del cierre. Un conflicto de versión devuelve 409 y los errores de validación devuelven 422.
+
+```json
+{"version":1,"accion":"prometer","partida":"P165","necesidad":"2030-04-16","meta":"2030-04-28","rol":"Administración","responsable":"ADM-01","evidencia":"EVI-01","equipo_plan":8,"equipo_confirmado":8,"presupuesto_clp":6589397,"rendimiento_previo":0.1202,"pedido_confirmado":true,"bloqueo":false}
+```
+
+Usar el identificador de la promesa devuelta y la versión vigente para cerrar.
+
+```json
+{"version":2,"accion":"verificar_promesa","id":"ID_DEVUELTO","aceptacion":"2030-04-30","acta":"ACTA-01","verificador":"CONTROL-01"}
+```
+
+`GET /api/promesas/ejemplos` devuelve ejemplos simulados de compromisos en m² verificados en este ensayo. Cada registro incluye `promesa_id`, `entradas` y `resultado` con aceptación y etiqueta binaria de plazo. La predicción se realiza únicamente con la fotografía al emitir.
