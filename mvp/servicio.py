@@ -6,6 +6,7 @@ from urllib.parse import parse_qs,urlsplit
 import controller
 import gateway
 import gemelos
+import investigacion
 import memoria
 import promesas
 import motor as m
@@ -34,6 +35,17 @@ def preparar():
             anotar(con,'Cierre original',m.inicial(),{})
 def anotar(con,tipo,state,detalle):
     cursor=con.execute('INSERT INTO eventos(tipo,estado,detalle) VALUES(?,?,?)',(tipo,json.dumps(state),json.dumps(detalle)))
+    # La referencia de promesa se inserta justo después de este evento.
+    compromisos=promesas.listar(con,state["ronda"])
+    if "promesa" in detalle:
+        p=detalle["promesa"]
+        if "aceptacion" in p:
+            compromisos=[x for x in compromisos if x["id"]!=p["id"]]
+        else:
+            compromisos.insert(0,dict(p,resultado=None,version_emision=cursor.lastrowid))
+    caso=investigacion.evaluar(state,m.calcular(state),compromisos,cursor.lastrowid)
+    detalle=dict(detalle,investigacion=caso)
+    con.execute("UPDATE eventos SET detalle=? WHERE version=?",(json.dumps(detalle),cursor.lastrowid))
     memoria.encolar(con,cursor.lastrowid,state,detalle)
     return cursor.lastrowid
 def ultimo(con):
@@ -42,14 +54,17 @@ def ultimo(con):
 def panel(con):
     v,s=ultimo(con)
     hist=[dict(version=a,fecha=b,tipo=c,detalle=json.loads(d)) for a,b,c,d in con.execute('SELECT version,fecha,tipo,detalle FROM eventos ORDER BY version DESC LIMIT 30')]
-    return dict(version=v,estado=s,calculo=m.calcular(s),historial=hist,condiciones=CHECKS,promesas=promesas.listar(con,s["ronda"]))
+    calculo=m.calcular(s)
+    compromisos=promesas.listar(con,s["ronda"])
+    caso=hist[0]["detalle"].get("investigacion") or investigacion.evaluar(s,calculo,compromisos,v)
+    return dict(version=v,estado=s,calculo=calculo,historial=hist,condiciones=CHECKS,promesas=compromisos,investigacion=caso)
 def modificar(s,b):
     accion=b.get('accion')
     if accion=='reiniciar':
         requiere(b.get('confirmar')=='NUEVO_ENSAYO','Confirma el nuevo ensayo.')
         return 'Nuevo ensayo',dict(m.inicial(),ronda=s['ronda']+1),{}
     if accion=='sin_acta':
-        requiere(s['decision'] and s['decision']['resultado']=='aprobar' and s['reloj']=='inicio','Se necesita una tarea aprobada y pendiente.',409)
+        requiere(not s.get('control') and s['decision'] and s['decision']['resultado']=='aprobar' and s['reloj']=='inicio','Se necesita una tarea aprobada y pendiente.',409)
         s['reloj']='sin_acta'
         return 'Alerta · falta acta del 18 abr',s,s['decision']
     requiere(s['decision'] is None,'Decisión cerrada. Inicia otro ensayo.',409)
@@ -58,11 +73,11 @@ def modificar(s,b):
         requiere(personas in [6,8,12],'Dotación admitida de 6, 8 o 12 personas.')
         requiere(personas!=s['personas'],'La propuesta ya está activa.')
         antes=m.calcular(s)
-        s.update(personas=int(personas),checks={},reportes={})
+        s.update(personas=int(personas),checks={},reportes={},capacidad=None,restriccion=None)
         return f'Dotación de {personas} personas',s,dict(impacto=m.delta(antes,m.calcular(s)))
     if accion=='vencer':
         requiere(s['reloj']=='inicio','La oferta ya venció.',409)
-        s.update(reloj='vencida',checks={},reportes={})
+        s.update(reloj='vencida',checks={},reportes={},capacidad=None,restriccion=None)
         return 'Oferta vencida',s,{}
     if accion=='responder_gemelo':
         codigo, respuesta = b.get("gemelo"), b.get("respuesta")
@@ -124,6 +139,9 @@ def guardar(url,b):
             requiere(x and time.monotonic()-x[0]<900 and x[1]==v,'Previsualización vencida. Vuelve a validar.',409)
             _,_,s,det=x
             anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,det)
+        elif url=='/api/accion' and b.get('accion')=='investigar':
+            nombre,s,det=investigacion.responder(s,b,panel(con)['investigacion'])
+            anotar(con,nombre,s,det)
         elif url=='/api/accion' and b.get('accion') in ('prometer','verificar_promesa'):
             promesas.guardar(con,s,b,anotar)
         elif url=='/api/accion':

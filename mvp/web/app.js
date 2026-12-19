@@ -44,7 +44,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
  $('#content').innerHTML=({resumen,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
- if(tab==='controller')prepararController();
+ if(tab==='controller'){prepararController();prepararCaso()}
  if(tab==='gemelos')prepararGemelos();
  if(tab==='promesas')prepararPromesa();
  if(tab==='registro')leerMemoria($('#memoria'));
@@ -78,15 +78,20 @@ function ruta(){
 }
 function resumen(){
  const best=c.escenarios.find(r=>r.id===c.optima),costos=c.partidas.slice().sort((a,b)=>b.desvio-a.desvio).filter(r=>r.desvio>0).slice(0,3);
+ const caso=data.investigacion;
  const ult=data.historial.find(e=>e.tipo.startsWith('Importación')||e.tipo==='Nuevo ensayo');
  return title('Control de obra',grupo())+`<div class="stack">
- ${s.decision?`<div class="notice">${s.decision.resultado==='aprobar'?'Propuesta aprobada · ADM-01 · '+(s.reloj==='sin_acta'?'Alerta sin acta':'Meta '+s.decision.meta+' m²'):'Propuesta rechazada'} &nbsp; ${btn('escenarios','Ver decisión','small')}</div>`:''}
+ ${s.decision?`<div class="notice">${s.decision.resultado==='aprobar'?'Propuesta aprobada · ADM-01 · '+(s.control?'Acta de '+s.control.avance+' m²':s.reloj==='sin_acta'?'Alerta sin acta':'Meta '+s.decision.meta+' m²'):'Propuesta rechazada'} &nbsp; ${btn('escenarios','Ver decisión','small')}</div>`:''}
  <div class="grid">
  ${card('Utilidad proyectada',money(c.utilidad),num(c.conservada,1)+' % de la utilidad inicial','dark')}
  ${card('Margen de obra',num(c.margen,2)+' %','Venta neta '+money(c.venta))}
  ${card('Entrega estimada',date(c.entrega)+' '+c.entrega.slice(0,4),gap(c.atraso)+' · Meta 31 ago')}
  ${card('Costo al término',money(c.costo),'Medida y extensión '+money(c.extra))}
  </div>
+ <section class="card between alerta-caso"><div><div class="over">Controller · Investigación de H05 · ${esc(caso.fase)}</div>
+ <h3>${esc(caso.recomendacion)}</h3>
+ ${caso.tareas.length?`<small>${esc(caso.tareas[0].nombre)} · ${esc(caso.tareas[0].pregunta)}</small>`:''}</div>
+ ${btn('controller','Ver investigación →','primary')}</section>
  ${ult?.detalle.impacto?`<div class="notice">Última carga · ${ult.detalle.filas.map(r=>r.id).join(', ')} &nbsp; | &nbsp; Utilidad ${diff(ult.detalle.impacto.utilidad)} · plazo ${ult.detalle.impacto.dias} d respecto al cierre anterior &nbsp; ${btn('registro','Ver cambios','small')}</div>`:''}
  <div class="split"><div class="card">${curva()}</div>
  <div class="card"><div class="between"><h2>Revisión del controller</h2>${tag(c.promesa,c.promesa!=='Respaldada')}</div>
@@ -185,7 +190,7 @@ function escenarios(){
  </section></div>
  <section class="card"><div class="between"><h2>Decisión de jefatura · ${c.id}</h2>${tag(t==='inicio'?'16 abr · 06:15':t==='vencida'?'Oferta vencida':'18 abr · 15:01',t!=='inicio')}</div>
  ${d?`<p><b>${d.resultado==='aprobar'?'Aprobada':'Rechazada'}.</b> ${esc(d.motivo)}</p>
- ${d.resultado==='aprobar'?`<div class="notice sp ${t==='sin_acta'?'warn':''}"><b>${t==='sin_acta'?'Alerta · falta el acta de avance. ':''}ADM-01 · verificar ${d.meta} m² el 18 abr a las 15:00.</b><p>Ahorro real por conciliar.</p>${t==='inicio'?'<button class="sp" data-action="sin_acta">Avanzar sin acta</button>':''}</div>`:'<p>Sin tarea asignada.</p>'}`:
+ ${d.resultado==='aprobar'?`<div class="notice sp ${t==='sin_acta'?'warn':''}"><b>${s.control?'Acta registrada · '+s.control.avance+' m². ':t==='sin_acta'?'Alerta · falta el acta de avance. ':''}ADM-01 · verificar ${d.meta} m² el 18 abr a las 15:00.</b><p>Ahorro real por conciliar.</p>${!s.control&&t==='inicio'?'<button class="sp" data-action="sin_acta">Avanzar sin acta</button>':''}</div>`:'<p>Sin tarea asignada.</p>'}`:
  `<div class="line sp"><label>Rol de prueba &nbsp;<select id="rol"><option value="consulta">Consulta</option><option value="jefatura" ${rol==='jefatura'?'selected':''}>Jefatura</option></select></label><small>Simulación local de permisos</small></div>
  <textarea id="motivo" placeholder="Motivo de la decisión" maxlength="300" rows="2">${esc(motivo)}</textarea>
  <div class="actions"><button data-action="aprobar" class="primary" ${ok?'':'disabled'}>Aprobar y asignar</button><button data-action="rechazar" ${rol==='jefatura'?'':'disabled'}>Rechazar</button><button data-action="vencer" ${t!=='inicio'?'disabled':''}>Simular vencimiento</button></div>
@@ -218,6 +223,9 @@ function registro(){
  return title('Bitácora de ensayos',tag('Versión '+data.version))+`<section class="card"><h2>Memoria GRAIL · Ensayo ${s.ronda}</h2><div id="memoria" aria-live="polite">Consultando observaciones…</div></section>
  <section class="card sp"><h2>Últimos eventos</h2><p class="muted">Hasta 30 registros · hora del servidor en UTC · el nuevo ensayo conserva el historial.</p>
  ${data.historial.map(e=>`<div class="ledger sp"><div class="between"><b>v${e.version} · ${e.tipo}</b><small>${e.fecha} UTC</small></div>
+ ${e.detalle.investigacion?`<details><summary>Investigación · ${esc(e.detalle.investigacion.fase)}</summary>
+ <p>${esc(e.detalle.investigacion.recomendacion)}</p>
+ ${e.detalle.investigacion.tareas.map(t=>`<small>${esc(t.nombre)} · ${esc(t.pregunta)}</small>`).join('')}</details>`:''}
  ${e.detalle.gemelo?`<small>Respaldo · ${esc(e.detalle.referencia)}</small>`:''}
  ${e.detalle.motivo?`<p>${esc(e.detalle.motivo)}</p>`:''}
  ${e.detalle.impacto?`<details><summary>Utilidad ${diff(e.detalle.impacto.utilidad)} · ${e.detalle.impacto.dias} días · ver detalle</summary>${impacto(e.detalle.impacto)}${e.detalle.filas?cambios(e.detalle.filas):''}</details>`:''}</div>`).join('')}</section>`
@@ -232,7 +240,11 @@ document.addEventListener('click',ev=>{
  if(!el||!data||el.disabled||el.type==='submit'&&el.form)return;
  correr(async()=>{
   const {go:key,p,n,action:a}=el.dataset;
-  if(key){if(key==='gemelos'&&tab==='escenarios')sel='P165';return go(key)}
+  if(key){
+   if(key==='gemelos'&&tab==='escenarios')sel='P165';
+   if(key==='gemelos'&&tab==='controller'){sel=data.investigacion.partida||'P165';perfilGemelo=''}
+   return go(key)
+  }
   if(p){
    const same=tab==='partidas',y=same?$('#lista').scrollTop:0;
    sel=p;if(!same){find='';filter='todas';go('partidas')}else render();
@@ -353,10 +365,10 @@ document.addEventListener('submit',ev=>{
 });
 
 function controller(){
- const ejemplos=['¿Qué utilidad y fecha de entrega proyectamos?','¿Qué reportan los cuatro gemelos de P165?','¿Cuánta placa falta según bodega en P165?','¿Qué partidas controlan el atraso?',
+ const ejemplos=['¿Qué alertas hay en la investigación?', '¿Qué utilidad y fecha de entrega proyectamos?','¿Qué reportan los cuatro gemelos de P165?','¿Cuánta placa falta según bodega en P165?','¿Qué partidas controlan el atraso?',
   '¿Conviene reforzar P165 con 12 personas?','¿Qué falta para aprobar la decisión?',
   '¿Se cumplieron las promesas de P165?','¿Qué cambios registró GRAIL?'];
- return title('Controller de obra',tag('Solo lectura · v'+data.version))+`
+ return title('Controller de obra',tag('Ensayo '+s.ronda+' · v'+data.version))+panelCaso()+`
  <div class="split consulta">
  <div class="stack">
  <form class="card" id="consulta">
@@ -373,7 +385,7 @@ function controller(){
 }
 async function prepararController(){
  const form=$('#consulta'),selector=$('#proveedor'),campo=$('#pregunta'),panel=$('#respuesta'),nota=$('#privacidad');
- const nombres={gemelos:'Gemelos de obra',cierre:'Resultado proyectado',ruta:'Ruta crítica',alternativas:'Alternativas de P165',
+ const nombres={investigacion:'Investigación de H05',gemelos:'Gemelos de obra',cierre:'Resultado proyectado',ruta:'Ruta crítica',alternativas:'Alternativas de P165',
  partida:'Detalle de partida',decision:'Decisión de jefatura',promesas:'Compromisos',memoria:'Memoria verificada'};
  document.querySelectorAll('.sugerencia').forEach(el=>el.onclick=()=>{campo.value=el.textContent;campo.focus()});
  selector.onchange=()=>{
@@ -415,6 +427,7 @@ function gemelos(){
  <option value="direccion">Dirección de obra</option><option value="administracion">Administración</option>
  <option value="terreno">Jefatura de terreno</option><option value="bodega">Bodega</option></select></label>
  ${btn('escenarios','Decisión de P165 →','small')}</section>
+ ${data.investigacion.tareas.length?`<div class="notice">Investigación activa · ${esc(data.investigacion.fase)} · ${data.investigacion.tareas.length} pendiente${data.investigacion.tareas.length===1?'':'s'} ${btn('controller','Revisar solicitudes','small')}</div>`:''}
  <div class="between"><div id="cobertura" class="line" aria-live="polite"></div>
  <button class="small" id="refrescarGemelos" type="button">Actualizar memoria</button></div>
  <div class="cols" id="fichas"></div></div>`;
@@ -462,4 +475,55 @@ function prepararGemelos(){
   correr(()=>action('responder_gemelo',b));
  };
  actualizar();
+}
+
+function panelCaso(){
+ const caso=data.investigacion,idx=caso.indice,delta=caso.comparacion;
+ const indice=x=>x==null?'Sin estimación':num(x,1)+'/100';
+ const tareas=caso.tareas.map((t,i)=>{
+  const acta=t.clave==='acta',cap=t.clave==='capacidad';
+  const confirmar=cap?'Sí, confirmar y simular '+caso.propuesta+' personas':'Sí, confirmado';
+  const nota={no:'Bloqueo informado',desconocido:'Falta evidencia',pendiente:'Pendiente'}[t.estado];
+  return `<details class="solicitud" ${i===0?'open':''}><summary>${esc(t.nombre)} · ${nota}</summary>
+  <form data-solicitud="${i}">
+  <p>${esc(t.pregunta)}</p>
+  ${acta?`<label>Avance aceptado acumulado (m²)<input name="avance" type="number" required step="1" min="0"></label>`:
+  `<label>Respuesta simulada<select name="respuesta" required>
+  <option value="">Selecciona una respuesta</option><option value="si">${confirmar}</option>
+  <option value="no">No</option><option value="desconocido">Por verificar</option></select></label>`}
+  <label>${acta?'Referencia del acta':'Referencia o motivo'}<input name="referencia" required minlength="2" maxlength="120"></label>
+  <button type="submit" class="primary sp">${acta?'Registrar control':'Guardar respuesta'}</button>
+  </form></details>`;
+ }).join('');
+ return `<section class="card caso">
+ <div class="between"><h2>Investigación de H05</h2>${tag(esc(caso.fase),['Bloqueada','Oferta vencida','Falta acta'].includes(caso.fase))}</div>
+ <div class="cols sp"><div><div class="over">Escenario ${esc(caso.escenario)} · ${esc(caso.partida||'Recepción')}</div>
+ <h3>${esc(caso.recomendacion)}</h3>
+ ${caso.alertas.map(m=>`<p>${esc(m)}</p>`).join('')}
+ ${row('Recepción prevista',caso.entrega)}${row('Utilidad proyectada',money(caso.utilidad))}
+ ${delta?`<details class="sp"><summary>Mejora proyectada frente a ${delta.base} · ${diff(delta.utilidad)}</summary>
+ ${row('Extensión evitada',money(delta.extension))}${row('Refuerzo adicional',money(delta.refuerzo))}
+ <small>Estimación del cierre, pendiente de conciliación.</small></details>`:''}
+ ${s.control?'<small>La fecha y la utilidad corresponden al cierre del 15 de abril. El acta no modifica ese cierre.</small>':''}
+ ${idx?`<div class="notice sp">Índice sintético de P165 · promesa v${idx.emision}
+ ${row('Al emitir',indice(idx.inicial))}${row('Revisión',indice(idx.actual))}<small>${esc(idx.motivo)}</small></div>`:''}
+ <div class="actions sp">${caso.fase==='Cambiar escenario'?`<button class="primary" data-n="${caso.propuesta}">Simular ${caso.propuesta} personas</button>`:''}
+ ${btn('gemelos','Ver gemelos','small')}${btn(caso.fase==='Cambio de ruta'?'importar':'escenarios',caso.fase==='Cambio de ruta'?'Rectificar datos':'Ver decisión','small')}</div>
+ </div><div><div class="over">Solicitudes internas · ${caso.tareas.length} pendiente${caso.tareas.length===1?'':'s'}</div>
+ ${tareas||'<p>Sin consultas pendientes para los gemelos.</p>'}
+ <small class="sp">Simulación local. Solo jefatura puede resolver la propuesta.</small>
+ </div></div></section>`;
+}
+function prepararCaso(){
+ const caso=data.investigacion;
+ document.querySelectorAll('form[data-solicitud]').forEach(f=>{
+  f.onsubmit=ev=>{
+   ev.preventDefault();
+   const t=caso.tareas[Number(f.dataset.solicitud)];
+   const campos=Object.fromEntries(new FormData(f));
+   if(t.clave==='acta')campos.avance=Number(campos.avance);
+   const accion=['acta','ruta','capacidad'].includes(t.clave)?'investigar':'responder_gemelo';
+   correr(()=>action(accion,{...campos,gemelo:t.rol,clave:t.clave,partida:caso.partida}));
+  };
+ });
 }

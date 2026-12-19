@@ -28,6 +28,12 @@ def encolar(con, version, estado, detalle):
                    entrega=calculo["entrega"], utilidad=calculo["utilidad"],
                    criticas=calculo["criticas"], personas=estado["personas"],
                    partidas=sorted({f["id"] for f in detalle.get("filas", [])}))
+    if "investigacion" in detalle:
+        caso = detalle["investigacion"]
+        resumen["investigacion"] = dict(fase=caso["fase"], partida=caso["partida"],
+                                        pendientes=[t["clave"] for t in caso["tareas"]])
+    if "control" in detalle:
+        resumen["control"] = detalle["control"]
     if "gemelo" in detalle:
         resumen["gemelo"] = detalle["gemelo"]
     if "promesa" in detalle:

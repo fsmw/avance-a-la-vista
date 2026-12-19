@@ -20,7 +20,13 @@ def responder_tema(tema, panel, recuerdos, partida):
     c, estado = panel["calculo"], panel["estado"]
     v = panel["version"]
     fuente = f"Motor · {c['id']} · v{v}"
-    if tema == "cierre":
+    if tema == "investigacion":
+        caso = panel["investigacion"]
+        fuente = f"Controller · ensayo {caso['ensayo']} · v{v}"
+        lineas = [caso["fase"], caso["recomendacion"], *caso["alertas"]]
+        lineas.extend(t["nombre"]+" · "+t["pregunta"] for t in caso["tareas"])
+        texto = "\n".join(lineas)
+    elif tema == "cierre":
         texto = (f"Utilidad proyectada de {dinero(c['utilidad'])} CLP, margen de {c['margen']:.2f} % "
                  f"y costo final de {dinero(c['costo'])}. Entrega prevista el {c['entrega']} "
                  f"frente al compromiso del {c['objetivo']}. Atraso de {c['atraso']} días.")
@@ -60,7 +66,9 @@ def responder_tema(tema, panel, recuerdos, partida):
         if estado["decision"]:
             d = estado["decision"]
             texto = f"Jefatura registró la decisión de {d['resultado']} {d['escenario']}."
-            if estado["reloj"] == "sin_acta":
+            if estado.get("control"):
+                texto += f" Acta registrada con {estado['control']['avance']} m²."
+            elif estado["reloj"] == "sin_acta":
                 texto += " Falta el acta del control posterior."
         elif estado["reloj"] != "inicio":
             texto = "La oferta venció. Solicita una oferta vigente antes de decidir."

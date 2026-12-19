@@ -33,3 +33,11 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 #fichas:has(>.gemelo:only-child){grid-template-columns:minmax(0,1fr)}
 #fichas .row{flex-wrap:wrap}
 @media(max-width:1150px){nav{gap:14px;flex-wrap:wrap}}
+.alerta-caso{gap:16px;flex-wrap:wrap;border-left:4px solid var(--green)}
+.alerta-caso>div{flex:1 1 340px}
+.alerta-caso h3,.caso h3{margin:8px 0;line-height:1.45}
+.caso{margin-bottom:18px}
+.caso .cols>div{min-width:0}
+.solicitud{border-top:1px solid var(--line);padding:12px 0;margin-top:6px}
+.solicitud label{display:block;font-size:13px;margin-top:10px}
+.solicitud input,.solicitud select{width:100%;display:block;margin-top:4px}

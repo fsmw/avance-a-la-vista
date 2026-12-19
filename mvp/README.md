@@ -179,3 +179,16 @@ Todas las partidas se pueden consultar. Solo P165 tiene ofertas de refuerzo y pr
 5. Antes de cerrar una decisión, cambia la dotación o aplica el archivo 04. Los respaldos vuelven a quedar pendientes. Los antecedentes anteriores siguen en la memoria, pero no autorizan la propuesta nueva. En el archivo 04, Dirección identifica que P040 controla la entrega.
 
 Una oferta vencida, una decisión cerrada o la finalización de P165 impiden registrar nuevos respaldos para el refuerzo. Iniciar otro ensayo separa las respuestas anteriores.
+
+## Investigación de H05
+
+En un ensayo nuevo, abre **Controller**. Cada cambio confirmado vuelve a evaluar la recepción H05 y las promesas abiertas. El ciclo funciona localmente con reglas y respuestas simuladas. No requiere un proveedor de IA, no envía mensajes y el reloj avanza con las acciones del ensayo.
+
+1. Con ocho personas en P165, la entrega prevista es el 4 de septiembre. Terreno debe confirmar si hay cuatro personas adicionales y frentes disponibles. Una respuesta desconocida deja la pregunta abierta. Si no hay capacidad, se investigan los respaldos del equipo actual.
+2. Confirma la capacidad y simula doce personas. A2 proyecta entregar el 31 de agosto. Evitar $1.800.000 de extensión a cambio de $1.000.000 adicionales de refuerzo mejoraría la utilidad en $800.000 CLP.
+3. Registra con referencia la reposición de placa en Bodega, la vigencia de la oferta en Administración y las atribuciones de gasto en Dirección. Prueba una negativa y luego corrígela con respaldo. Con las cuatro confirmaciones, abre **Decisión**. Solo jefatura puede aprobar o rechazar en el flujo simulado.
+4. Tras aprobar, vuelve a **Controller** y registra el acta de Administración del 18 de abril. Con 268 m² acumulados faltan 2 m² para la meta de 270 y 0,62 m² para el pronóstico de 268,62. El acta conserva el cierre del día 15. Queda pendiente conciliar el costo real y verificar por separado las promesas.
+
+Para probar un cambio de ruta, inicia otro ensayo e importa el ejemplo 04. El controller pregunta a Terreno por P040 porque reforzar P165 ya no adelanta la entrega. Confirmar la liberación requiere actualizar el programa por importación para cambiar las fechas.
+
+La bitácora conserva cada evaluación. Con GRAIL activo se proyectan la fase, la partida y los pendientes por versión. El índice supervisado de plazo se puede recalcular al confirmar la dotación de una promesa abierta de P165 si coinciden el alcance, el equipo previsto y la versión del modelo. Se conserva el índice original. El modelo usa datos sintéticos.
