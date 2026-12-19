@@ -1,0 +1,17 @@
+repo,url,categoria,licencia,uso_licencia,estrellas,actualizado,revisado,quien,tarea,estado,que_tomar
+datadrivenconstruction/DDC_Skills_for_AI_Agents_in_Construction,https://github.com/datadrivenconstruction/DDC_Skills_for_AI_Agents_in_Construction,agentes,MIT,copiar citando,505,2026-10-19,2026-12-18,vicente,T-V3,por_revisar,Banco de instrucciones por tarea de obra
+A-SHOJAEI/ConstructAI-oss,https://github.com/A-SHOJAEI/ConstructAI-oss,agentes,PolyForm-NC-1.0.0,solo mirar,8,2026-05-18,2026-12-18,ignacio,T-V3,revisado,"Arquitectura de 11 agentes, gateway LLM local, RAG de construcción y visión YOLOv8+ViT (solo ideas: licencia no comercial)"
+SuraSammour12/construction-ai-command-center,https://github.com/SuraSammour12/construction-ai-command-center,agentes,MIT,copiar citando,2,2026-10-08,2026-12-18,vicente+ignacio,T-V4,revisado,Python calcula/LLM redacta; grounding gate de montos; pausa para aprobar; audit_log
+saltylvn/benchmark,https://github.com/saltylvn/benchmark,agentes,MIT,copiar citando,2,2026-12-17,2026-12-18,vicente,T-I1,revisado,Barrido diario; diff desde ayer; tarjetas Aprobar/Después con borradores
+kavya2693/construction-project-management-copilot,https://github.com/kavya2693/construction-project-management-copilot,agentes,MIT,copiar citando,0,2026-12-18,2026-12-18,vicente,T-V1,revisado,Recuperar cronograma: días vs costo; aprobación vence si cambian datos
+xeokit/xeokit-sdk,https://github.com/xeokit/xeokit-sdk,bim,AGPL-3.0,solo inspirarse,974,2026-12-18,2026-12-18,vicente,,descartado,AGPL: no usar
+ThatOpen/engine_components,https://github.com/ThatOpen/engine_components,bim,MIT,copiar citando,785,2026-12-18,2026-12-18,vicente,T-I3,por_revisar,Visor IFC opcional
+alexc-hue/project-controls-dashboard,https://github.com/alexc-hue/project-controls-dashboard,costos,MIT,copiar citando,1,2026-12-10,2026-12-18,vicente,T-I2,por_revisar,"Fórmulas SPI, CPI, EAC, VAC"
+tabler/tabler,https://github.com/tabler/tabler,front,MIT,copiar citando,42281,2026-12-19,2026-12-18,vicente,T-I2,por_revisar,"Plantilla base: tarjetas, tablas, estados"
+frappe/erpnext,https://github.com/frappe/erpnext,front,GPL-3.0,solo inspirarse,42265,2026-12-18,2026-12-18,vicente,T-I3,por_revisar,Flujo pedido→OC→bodega (inspiración)
+opf/openproject,https://github.com/opf/openproject,front,GPL-3.0,solo inspirarse,18420,2026-12-19,2026-12-18,vicente,T-I5,por_revisar,Pantalla Gantt + tareas (inspiración)
+tabulator-tables/tabulator,https://github.com/tabulator-tables/tabulator,front,MIT,copiar citando,7843,2026-12-11,2026-12-18,vicente,T-I4,por_revisar,Tabla 200 partidas agrupada por capítulo
+frappe/gantt,https://github.com/frappe/gantt,front,MIT,copiar citando,6172,2026-12-17,2026-12-18,vicente,T-I5,por_revisar,Gantt vista día
+chartjs/chartjs-plugin-annotation,https://github.com/chartjs/chartjs-plugin-annotation,front,MIT,copiar citando,625,2026-12-07,2026-12-18,vicente,T-I2,por_revisar,Línea de hoy y bandas en la curva S
+jeffersonbim/lean-planning-mcp,https://github.com/jeffersonbim/lean-planning-mcp,planificacion,MIT,copiar citando,11,2026-07-13,2026-12-18,vicente,T-I5,por_revisar,"Modelo Last Planner: restricción, compromiso, PPC"
+AsylkhanKali/miqyas,https://github.com/AsylkhanKali/miqyas,vision,sin licencia,solo mirar,2,2026-12-10,2026-12-18,vicente,T-V3,por_revisar,Modo demo rotulado [SIMULATED]

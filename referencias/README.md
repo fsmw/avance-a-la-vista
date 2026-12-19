@@ -1,6 +1,15 @@
 # Referencias: agentes de obra y front (rama `vicente-ignacio`)
 
-Rama de trabajo de Vicente e Ignacio. **No se toca `main`.** Aquí centralizamos los repos públicos que vamos encontrando y lo que tomamos de cada uno. Para agregar uno: una fila en la tabla que corresponda, con licencia verificada.
+Rama de trabajo de Vicente e Ignacio. **No se toca `main`.** Aquí centralizamos los repos públicos que vamos encontrando y lo que tomamos de cada uno.
+
+**Cómo se usa (personas o IAs):**
+- Fuente única: `catalogo.csv`. Vista ordenada: `INDICE.md` (se regenera solo). Cada repo tiene su ficha en `fichas/` para anotar qué tomamos, archivos clave y dónde lo usamos.
+- Agregar (consulta GitHub y verifica licencia y estrellas): `python3 referencias/catalogo.py agregar OWNER/REPO --categoria front --quien ignacio --tarea T-I1 --tomar "..."`
+- Actualizar estado (`por_revisar`, `revisado`, `usado`, `descartado`): `python3 referencias/catalogo.py estado OWNER/REPO usado --tomar "..."`
+- Ver lo de una tarea: `python3 referencias/catalogo.py listar --tarea T-I1`
+- Tareas y su avance: `TAREAS.md` en la raíz de la rama. Reglas para las IAs: `AGENTS.md` / `CLAUDE.md`.
+
+Las tablas de abajo son el resumen inicial; lo vigente está en `INDICE.md`.
 
 Regla de licencias:
 - **MIT / Apache / BSD:** se puede usar código citando la licencia.
