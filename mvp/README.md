@@ -63,7 +63,7 @@ Las ediciones en pantalla crean una fila CSV en memoria que sigue la misma valid
 - Red de 203 actividades y 319 vínculos fin-inicio, calendario corrido, sin nivelación entre frentes. La programación respeta el inicio mínimo. La duración pendiente automática mantiene el rendimiento de diseño, salvo P160 y P165, que usan recursos. Las hipótesis e importes están en `datos/soporte/`.
 - Cada carga recalcula toda la red y las opciones de 6, 8 y 12 personas en P165. La cifra superior corresponde a la opción seleccionada. La recomendación minimiza costo entre las opciones que caben en esa dotación. Una restricción de otro frente puede cambiar la recomendación. La prueba de rendimiento a 8,5 h/m² se calcula aparte.
 - El controller usa reglas explicables y preguntas de control. Las confirmaciones son simuladas. La etiqueta de respaldo expresa cobertura de evidencias y plazo. No es una probabilidad de cumplimiento ni un modelo entrenado. Las horas históricas y el inventario de placa son referencias del corte original. Se pide conciliación si cambia el avance de P165.
-- La carga actualiza el ensayo, sin alterar los 22 CSV de base. No es un importador de ERP, de cronogramas arbitrarios, de otras obras ni de nuevos cortes. No incluye conexiones reales a WhatsApp, BIM, MCP, Odoo ni un proveedor de IA. Los permisos demostrativos no autentican identidades.
+- La carga actualiza el ensayo, sin alterar los 22 CSV de base. No es un importador de ERP, de cronogramas arbitrarios, de otras obras ni de nuevos cortes. No incluye conexiones reales a WhatsApp, BIM, MCP ni Odoo. La conexión de IA es opcional. Los permisos demostrativos no autentican identidades.
 
 ## Revisión de jefatura
 
@@ -192,3 +192,16 @@ En un ensayo nuevo, abre **Controller**. Cada cambio confirmado vuelve a evaluar
 Para probar un cambio de ruta, inicia otro ensayo e importa el ejemplo 04. El controller pregunta a Terreno por P040 porque reforzar P165 ya no adelanta la entrega. Confirmar la liberación requiere actualizar el programa por importación para cambiar las fechas.
 
 La bitácora conserva cada evaluación. Con GRAIL activo se proyectan la fase, la partida y los pendientes por versión. El índice supervisado de plazo se puede recalcular al confirmar la dotación de una promesa abierta de P165 si coinciden el alcance, el equipo previsto y la versión del modelo. Se conserva el índice original. El modelo usa datos sintéticos.
+
+## Investigación autónoma con DeepSeek Flash
+
+En **Controller**, pulsa **Investigar con DeepSeek Flash** para ejecutar un ciclo o **Revisar localmente** para usar el motor sin IA. La casilla de seguimiento inicia un ciclo y lo repite al mostrar una versión nueva del mismo ensayo en Controller. Se desactiva al recargar la página o cambiar de ensayo. No hay vigilancia en segundo plano.
+
+El perfil `deepseek` del [ejemplo](proveedores.example.json) usa `deepseek-flash`. El proceso debe recibir `DEEPSEEK_KEY` en su entorno. La opción `thinking: "disabled"` evita el razonamiento extendido en las dos selecciones de índices y roles. Deja esa opción fuera de los perfiles que no la admitan.
+
+1. Flash ordena las consultas a los cuatro gemelos y elige una prueba disponible de ruta crítica, productividad observada o comparación de dotaciones.
+2. OdinIA consulta las fichas del mismo cierre, revisa los antecedentes verificados por GRAIL y ejecuta la prueba en el motor. Si GRAIL está pendiente o inconsistente, se indica en el informe y se omiten los antecedentes.
+3. Flash selecciona una evidencia por rol y prioriza una pregunta de contraste. Despliega los roles para consultar fuentes. Se mantienen visibles los demás contrastes, incluso si el modelo no los prioriza.
+4. En un ensayo nuevo, confirma capacidad de doce personas y revisa la siguiente versión. Comprueba el déficit de rendimiento, la reposición de placa y el beneficio proyectado. Una confirmación después de un bloqueo genera una pregunta por el respaldo del cambio cuando GRAIL sincroniza ambas versiones. Vuelve a ejecutar el ciclo para incorporar memoria recién sincronizada.
+
+Cada ciclo externo hace hasta dos solicitudes facturables. Solo para la demo sintética, envía fase, versión, ensayo, partida, alertas, estados, indicadores de las fichas, simulación y contrastes resumidos, incluidos los cambios de estado relevantes. Excluye archivos, folios libres, responsables, órdenes de compra e identificadores de GRAIL. Los planes inválidos activan la revisión local con aviso. El informe es temporal. No confirma evidencia, registra actas ni autoriza gasto.

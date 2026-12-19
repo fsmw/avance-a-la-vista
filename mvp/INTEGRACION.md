@@ -136,3 +136,13 @@ Para `capacidad` y `ruta`, admite `si`, `no` o `desconocido`. Explicita en la in
 ```
 
 Si recibes HTTP 409, vuelve a leer el panel antes de responder. Una tarea de investigación inexistente o de otra partida o rol devuelve HTTP 422. Los roles se simulan y carecen de autenticación.
+
+## Ciclo autónomo
+
+Invoca `POST /api/controller` sin pregunta, con la versión vigente y el perfil del servidor. El perfil `reglas` opera sin red.
+
+```json
+{"version":1,"modo":"investigar","proveedor":"deepseek"}
+```
+
+La respuesta incluye `version`, `ensayo`, `partida`, `origen`, `aviso`, `memoria`, `prueba`, `simulacion`, `consultas` en orden de prioridad, `contrastes` con hecho y pregunta, `conclusion` y `pendientes`. Muestra siempre el aviso de recuperación local y la situación de GRAIL. Descarta informes de otras versiones. HTTP 409 indica un cierre obsoleto, incluso entre rondas. HTTP 422 indica, entre otros casos, que falta un frente abierto. La operación es de solo lectura. El seguimiento se activa en el cliente y puede generar consumo externo por cada versión mostrada.

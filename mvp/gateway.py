@@ -70,6 +70,8 @@ def solicitar(nombre, instrucciones, pregunta, esquema):
             "name": "consulta_obra", "strict": True, "schema": esquema}}
     elif p.get("json", True):
         cuerpo["response_format"] = {"type": "json_object"}
+    if p.get("thinking") == "disabled":
+        cuerpo["thinking"] = {"type": "disabled"}
     if p.get("limitar_tokens", True):
         cuerpo["max_tokens"] = 192
     try:

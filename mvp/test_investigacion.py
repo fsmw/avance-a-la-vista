@@ -107,6 +107,9 @@ class Investigacion(unittest.TestCase):
             self.assertEqual(p,nuevo["promesas"][0])
             i = nuevo["investigacion"]["indice"]
             self.assertGreater(i["actual"],i["inicial"])
+            self.app.accion("dotacion", personas=8)
+            informe = self.app.req("controller", modo="investigar")
+            self.assertIn("prevé 12 personas y el escenario usa 8", str(informe["contrastes"]))
             self.app.aplicar("04_ruta.xlsx")
             self.assertIsNone(self.caso()["indice"]["actual"])
 
@@ -118,3 +121,15 @@ class Investigacion(unittest.TestCase):
         m = self.app.req("memoria")
         self.assertNotIn("Folio-reservado",str(m))
         self.assertEqual(m["antecedentes"][0]["investigacion"]["pendientes"], ["material","fabrica","facultad"])
+
+    @unittest.skipUnless(importlib.util.find_spec("grail"), "Requiere graphgrail")
+    def test_investigar_cambio_de_respaldo(self):
+        self.responder()
+        self.responder("no")
+        self.responder("si")
+        with closing(sqlite3.connect(servicio.DB)) as con:
+            asyncio.run(proyector.procesar(con, Path(servicio.DB).parent / "memoria"))
+        informe = self.app.req("controller", modo="investigar")
+        self.assertEqual(informe["memoria"], "Verificada")
+        self.assertIn("Bloqueado en v3 a Confirmado en v4", str(informe["contrastes"]))
+        self.assertNotIn("Folio-reservado", str(informe))
