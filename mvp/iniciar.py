@@ -5,7 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from instalacion import preparar,responder,MAX,transmitir
+from instalacion import MAX
+from gestion import preparar,atender
 class Local(BaseHTTPRequestHandler):
     def ejecutar(self):
         names=('localhost','127.0.0.1')
@@ -18,29 +19,26 @@ class Local(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length',0))
             if n<0 or n>MAX:self.send_error(413);return
             data=self.rfile.read(n)
-            if self.path == '/api/chat/eventos':
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8')
-                self.send_header('Cache-Control', 'no-store')
-                self.send_header('X-Accel-Buffering', 'no')
-                self.send_header('Connection', 'close')
-                self.end_headers()
-                try:
-                    for linea in transmitir(data):
-                        self.wfile.write(linea)
-                        self.wfile.flush()
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
-                return
-        status,mime,body,file=responder(self.command,self.path,data)
+        status,mime,body,file,cookie=atender(self.command,self.path,data,self.headers.get("Cookie",""))
         self.send_response(status)
         self.send_header('Content-Type',mime)
-        self.send_header('Content-Length',str(len(body)))
+        if cookie:self.send_header('Set-Cookie',cookie)
+        if isinstance(body,bytes):
+            self.send_header('Content-Length',str(len(body)))
+        else:
+            self.send_header('Connection','close')
+            self.send_header('X-Accel-Buffering','no')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
         if file:self.send_header('Content-Disposition','attachment; filename="'+file+'"')
-        self.end_headers();self.wfile.write(body)
+        self.end_headers()
+        try:
+            for linea in ([body] if isinstance(body,bytes) else body):
+                self.wfile.write(linea)
+                self.wfile.flush()
+        except (BrokenPipeError,ConnectionResetError):
+            pass
     do_GET=ejecutar
     do_POST=ejecutar
 

@@ -1,5 +1,4 @@
 """Pruebas reproducibles. No utilizan la base de datos de la presentación."""
-import prueba_demo  # Requiere las tablas de integración.
 import unittest,tempfile,json,base64
 from pathlib import Path
 import motor as m, servicio as api,ingesta as g

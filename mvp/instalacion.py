@@ -1,27 +1,21 @@
 """Arranque sin importar el motor hasta disponer de la línea base de la demo."""
-import base64
 import hashlib
-import io
 import json
-import mimetypes
 import os
 from pathlib import Path
 import sqlite3
-import secrets
-import tempfile
 import threading
-import zipfile
 from contextlib import closing
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 MAX = 6_000_000
-DESTINO = ROOT / ".local" / "demo-02"
+
 BLOQUEO = threading.RLock()
 _servicio = None
 _al_abrir = None
 
-# Solo se aceptan las tablas y ejemplos de la versión conocida. Se ignora el código del ZIP.
+# Huellas de las tablas y ejemplos sintéticos versionados.
 ARCHIVOS = {
     "datos/apu_detalle.example.csv": "3073e8427b316cee127b39aad36d5fe4b915d6d3d8afb747a3520cc004e8e133",
     "datos/asistencia.csv": "91720bcd6644d17ab3e2dc8109e066764aca9442cbf4852fba3c0e56a8c403da",
@@ -56,74 +50,27 @@ ARCHIVOS = {
 
 
 def raiz():
-    return DESTINO if DESTINO.is_dir() else ROOT
-
-
-def faltantes():
-    carpeta = raiz()
-    return [n for n in ARCHIVOS if not (carpeta/n).is_file()
-            and not (".example.csv" in n and (carpeta/n.replace(".example.csv",".csv")).is_file())]
-
-
-def instalar(contenido):
-    if not isinstance(contenido, str) or len(contenido) > MAX:
-        raise ValueError("Selecciona un ZIP de hasta 4 MB.")
-    try:
-        paquete = base64.b64decode(contenido, validate=True)
-        if len(paquete) > 4_000_000:
-            raise ValueError
-        z = zipfile.ZipFile(io.BytesIO(paquete))
-    except (ValueError, zipfile.BadZipFile):
-        raise ValueError("El archivo no es un ZIP válido.") from None
-    with z:
-        rutas = {}
-        for item in z.infolist():
-            nombre = item.filename.removeprefix("Cerebro_Obra/")
-            if nombre not in ARCHIVOS:
-                continue
-            if nombre in rutas or item.file_size > 2_000_000 or item.flag_bits & 1:
-                raise ValueError("El paquete contiene tablas duplicadas, protegidas o demasiado grandes.")
-            rutas[nombre] = item
-        ausentes = ARCHIVOS.keys() - rutas.keys()
-        if ausentes:
-            raise ValueError("Paquete incompleto. Falta " + min(ausentes))
-        DESTINO.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=DESTINO.parent) as tmp:
-            carpeta = Path(tmp)/"demo"
-            for nombre, huella in ARCHIVOS.items():
-                try:
-                    datos = z.read(rutas[nombre])
-                except Exception:
-                    raise ValueError("No se pudo leer " + nombre) from None
-                if hashlib.sha256(datos).hexdigest() != huella:
-                    raise ValueError("Se requiere la versión original de " + nombre)
-                ruta = carpeta/nombre
-                ruta.parent.mkdir(parents=True, exist_ok=True)
-                ruta.write_bytes(datos)
-            if DESTINO.exists():
-                # Conservar una instalación incompleta al repararla.
-                respaldo = DESTINO.with_name("respaldo-" + secrets.token_hex(8))
-                DESTINO.rename(respaldo)
-                try:
-                    carpeta.rename(DESTINO)
-                except OSError:
-                    respaldo.rename(DESTINO)
-                    raise
-            else:
-                carpeta.rename(DESTINO)
+    return ROOT/"demo"
 
 
 def preparar(al_abrir=None):
-    global _servicio, _al_abrir
+    global _al_abrir
+    _al_abrir = al_abrir
+
+
+def activar():
+    global _servicio
     with BLOQUEO:
-        if al_abrir:
-            _al_abrir = al_abrir
-        if _servicio is None and not faltantes():
+        if _servicio is None:
+            for nombre, huella in ARCHIVOS.items():
+                p = raiz()/nombre
+                if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=huella:
+                    raise ValueError("Falta o cambió un archivo de la demo. Revisa " + nombre)
             import servicio
             servicio.preparar()
-            _servicio = servicio
             if _al_abrir:
                 _al_abrir()
+            _servicio = servicio
 
 
 def respuesta(obj, codigo=200):
@@ -173,35 +120,10 @@ def responder(method, target, body=b""):
             return respuesta(ficha(cambios))
         except ValueError as exc:
             return respuesta(dict(error=str(exc)),422)
-    if ruta == "/api/instalacion":
-        with BLOQUEO:
-            if method == "GET":
-                return respuesta(dict(lista=_servicio is not None, faltantes=faltantes()))
-            if method != "POST" or len(body) > MAX:
-                return respuesta(dict(error="Solicitud no admitida."), 413)
-            if _servicio is not None:
-                return respuesta(dict(error="Ya existe una obra activa. Recarga la página."), 409)
-            try:
-                solicitud = json.loads(body)
-                if not isinstance(solicitud,dict):
-                    raise ValueError("Solicitud inválida.")
-                instalar(solicitud.get("paquete"))
-                preparar()
-                return respuesta(dict(lista=True))
-            except ValueError as exc:
-                return respuesta(dict(error=str(exc)), 422)
-            except OSError:
-                return respuesta(dict(error="No se pudo instalar. Revisa espacio y permisos locales."), 500)
     if _servicio is not None:
         return _servicio.responder(method, target, body)
-    if method == "GET" and ruta in {"/","/instalar.js","/ficha.js","/style.css","/marca.svg","/DMSans.woff","/DMSans-Bold.woff","/DMMono.woff"}:
-        p = ROOT/"web"/("instalar.html" if ruta=="/" else ruta[1:])
-        return 200, mimetypes.guess_type(p.name)[0], p.read_bytes(), None
-    return respuesta(dict(error="Configura la obra desde el inicio."), 503)
+    return respuesta(dict(error="Carga la demo desde Obras."),503)
 
 
 def transmitir(body):
-    if _servicio is None:
-        yield b'{"tipo":"error","error":"Configura la obra desde el inicio."}\n'
-    else:
-        yield from _servicio.transmitir(body)
+    yield from _servicio.transmitir(body)

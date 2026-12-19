@@ -13,7 +13,16 @@ python3 -m pip install -r requisitos-opcionales.txt
 python3 -m uvicorn app:app --host 127.0.0.1 --port 8765
 ```
 
-El mismo servidor entrega la interfaz incluida en `/` y OpenAPI en `/openapi.json` con documentación en `/docs`. Los cuerpos dinámicos se declaran como objetos genéricos. Usar los ejemplos siguientes para los campos concretos. La interfaz de documentación de FastAPI puede necesitar internet. La aplicación de control funciona localmente. El origen de desarrollo autorizado para Vite es `http://localhost:5173` o `http://127.0.0.1:5173`. En modo estándar, el servidor de `iniciar.py` trabaja en el mismo origen y admite un proxy de desarrollo que cambie el origen y Host a los del backend. Para Vite es más simple la opción FastAPI.
+La interfaz se sirve en `/`. Ambos servidores usan el mismo enrutador de sesión y API. Este documento describe las rutas dinámicas que el adaptador no enumera en OpenAPI. La aplicación de control funciona localmente. El origen de desarrollo autorizado para Vite es `http://localhost:5173` o `http://127.0.0.1:5173`. En modo estándar, el servidor de `iniciar.py` trabaja en el mismo origen y admite un proxy de desarrollo que cambie el origen y Host a los del backend. Para Vite es más simple la opción FastAPI.
+
+## Sesión y cartera
+
+Usa JSON en las solicitudes POST e incluye las cookies de sesión. Si el frontend de desarrollo utiliza otro puerto, configura `credentials: "include"` y conserva el mismo nombre de host.
+
+- `GET /api/gestion` devuelve `inicial` cuando no hay sesión. Para el alta inicial envía nombre, usuario y clave a `POST /api/gestion/registro`. Después usa `POST /api/gestion/entrar` con usuario y clave. Cierra sesión con `POST /api/gestion/salir` y un objeto vacío.
+- Con sesión, la cartera incluye `yo`, `obras`, `demo` y, para administradores, `usuarios`. Las cuentas se mantienen en `POST /api/gestion/usuario`. El identificador 0 corresponde a la demo activada.
+- `POST /api/gestion/calcular` recibe el objeto `obra`. `POST /api/gestion/obra` recibe además la acción guardar, archivar o restaurar. Al editar se requieren el id y la revisión vigentes. Las versiones obsoletas reciben 409.
+- `POST /api/gestion/demo` con un objeto vacío habilita la demo para la instalación por solicitud de un administrador. La aplicación de cierre se abre en `/demo`. Las siguientes rutas corresponden a ese entorno y requieren sesión y acceso. Se devuelve 401 sin sesión y 403 si falta el permiso.
 
 ## Un adaptador para la pantalla completa
 

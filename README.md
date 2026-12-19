@@ -6,7 +6,7 @@ Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2
 
 ## Iniciar y configurar la obra
 
-Desde `mvp/` ejecuta `python3 iniciar.py` y abre [OdinIA local](http://127.0.0.1:8765/). En un clon limpio puedes editar la ficha sin datos. Para activar el cierre de DEMO-01 selecciona el ZIP original en la pantalla de inicio. En **Obra** podrás ajustar las partidas con vista previa. Consulta la [guía de instalación](mvp/README.md#abrir-en-el-notebook-del-equipo).
+Desde `mvp/` ejecuta `python3 iniciar.py` y abre [OdinIA local](http://127.0.0.1:8765/). Crea la primera cuenta administradora en tu equipo. En **Mis obras** puedes comenzar desde cero o pulsar **Cargar datos demo**. En **Usuarios** asigna los roles y las obras disponibles para cada persona. La [guía local](mvp/README.md#abrir-en-el-notebook-del-equipo) explica los cálculos y el alcance de cada rol.
 
 ## Cómo contribuir
 
@@ -60,7 +60,7 @@ El MVP local usa Python y SQLite. El jurado puede rectificar una partida, previs
 
 ## Datos y credenciales
 
-Mantén los archivos de obra, ejemplos de carga, ZIP, bases SQLite, memoria local de GRAIL, credenciales y archivos `.env` fuera de Git. Usa datos sintéticos identificados como tales. Revisa siempre el contenido de `git diff --cached` antes de confirmar.
+El conjunto sintético autorizado de DEMO-01 se versiona en `mvp/demo/` junto con sus siete ejemplos. Mantén los demás archivos de obra, ZIP, bases SQLite, memoria local de GRAIL, credenciales y archivos `.env` fuera de Git. Usa datos sintéticos identificados como tales. Revisa siempre el contenido de `git diff --cached` antes de confirmar.
 
 ## Índice de confiabilidad de la promesa
 
@@ -70,12 +70,12 @@ Comenzaremos con compromisos y resultados sintéticos para probar el entrenamien
 
 ## Ejecutar el MVP con GRAIL
 
-Sigue la [guía local del MVP](mvp/README.md) para instalar los datos privados y arrancar `iniciar.py --grail`. En **Bitácora** puedes consultar las observaciones verificadas del ensayo actual. La [arquitectura](docs/ARQUITECTURA.md) describe las siguientes etapas de integración.
+Sigue la [guía local del MVP](mvp/README.md) para iniciar con `python3 iniciar.py --grail` y activar la demo desde la cartera. En **Bitácora** puedes consultar las observaciones verificadas del ensayo actual. La [arquitectura](docs/ARQUITECTURA.md) describe las siguientes etapas de integración.
 
 ### Registro de promesas
 
-Abre [Promesas](http://127.0.0.1:8765/#promesas) con el servidor local activo. El MVP registra el saldo comprometido, conserva las condiciones de emisión y compara la fecha prometida con el acta de aceptación. El [modelo local opcional](mvp/README.md#instalar-el-modelo-sintético-opcional) estima un índice experimental de plazo para casos sintéticos compatibles. La exportación de ejemplos verificados no modifica el modelo.
+Abre [Promesas](http://127.0.0.1:8765/demo#promesas) con el servidor local activo. El MVP registra el saldo comprometido, conserva las condiciones de emisión y compara la fecha prometida con el acta de aceptación. El [modelo local opcional](mvp/README.md#instalar-el-modelo-sintético-opcional) estima un índice experimental de plazo para casos sintéticos compatibles. La exportación de ejemplos verificados no modifica el modelo.
 
 ### Gemelos digitales de obra
 
-En [Gemelos](http://127.0.0.1:8765/#gemelos) puedes consultar una partida desde Dirección, Administración, Terreno y Bodega. Cada rol muestra sus datos, una comprobación y la fuente. En P165 puedes registrar respuestas simuladas vinculadas a la decisión de refuerzo. El controller admite preguntas como «¿Qué reportan los cuatro gemelos de P165?» o «¿Qué material falta en Bodega para P165?». Consulta la [guía de ensayo](mvp/README.md#gemelos-de-obra).
+En [Gemelos](http://127.0.0.1:8765/demo#gemelos) puedes consultar una partida desde Dirección, Administración, Terreno y Bodega. Cada rol muestra sus datos, una comprobación y la fuente. En P165 puedes registrar respuestas simuladas vinculadas a la decisión de refuerzo. El controller admite preguntas como «¿Qué reportan los cuatro gemelos de P165?» o «¿Qué material falta en Bodega para P165?». Consulta la [guía de ensayo](mvp/README.md#gemelos-de-obra).

@@ -1,4 +1,3 @@
-import prueba_demo  # Requiere las tablas de integración.
 import json
 import os
 from pathlib import Path

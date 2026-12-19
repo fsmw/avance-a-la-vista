@@ -1,25 +1,36 @@
 # OdinIA · MVP 0.2
 
-El dueño puede comprobar cuánto cambia la utilidad si se rectifican el avance, los costos o la duración de una partida. La interfaz y el motor operan en el mismo equipo. Se usa una obra sintética, DEMO-01, con fecha de corte 15 de abril de 2030.
+La cartera local administra obras y usuarios. DEMO-01 es un entorno sintético separado que permite probar el cierre, los gemelos y el Controller con fecha de corte 15 de abril de 2030.
 
 ## Abrir en el notebook del equipo
 
 1. Usa Python 3.10 o posterior con SQLite y un navegador moderno. En `mvp/` ejecuta `python3 iniciar.py` en Linux o macOS. En Windows usa `py -3 iniciar.py` o abre `iniciar.bat`.
 2. Abre http://127.0.0.1:8765/ si el navegador no se abre. Mantén la terminal abierta. Si el puerto está ocupado usa `python3 iniciar.py --puerto 8766`.
-3. En el primer inicio guarda la ficha y selecciona el ZIP privado original `Cerebro_Obra_MVP.zip` (máximo 4 MB). Pulsa **Validar y activar obra**. La aplicación comprueba las 22 tablas y los siete ejemplos, ignora el resto del ZIP e instala en `.local/demo-02/`. También reconoce instalaciones manuales completas en `mvp/datos/` y `mvp/ejemplos/`. Si ya hay datos activos, entra directamente a la aplicación.
-4. Verificar que aparece la versión inicial con 8 personas, entrega el 4 de septiembre y $43.926.426 de utilidad. Si hay un ensayo anterior, pulsar **Nuevo ensayo**. Para salir, Ctrl+C en la terminal.
+3. Crea la primera cuenta administradora con una contraseña de 12 a 128 caracteres. No hay una contraseña predeterminada. Mantén el acceso limitado a tu equipo, especialmente durante el primer inicio.
+4. En **Mis obras** usa **Nueva obra** para ingresar tu proyecto o pulsa **Cargar datos demo**. El botón activa el escenario sintético de 200 partidas. La aplicación verifica las 22 tablas y los siete ejemplos incluidos en `demo/`. El inicio de la cartera no abre el motor ni crea ensayos. Si ya habías trabajado con DEMO-01, la activación conserva tu base de ensayos y tu ficha. Después puedes usar **Abrir demo**.
+5. Para salir de la cuenta usa **Mis obras → Salir**. Para apagar el servidor pulsa Ctrl+C. Esta versión está pensada para pruebas locales. No la expongas a internet ni uses información confidencial.
 
-La modalidad local funciona sin internet, sin pip y sin claves. Las tipografías están incluidas. Los datos y ejemplos proceden del ZIP privado. No abrir el HTML con doble clic. El navegador necesita la API local. Usar únicamente información sintética. No exponer este servidor a internet ni cargar documentos confidenciales.
+## Administración de obras y usuarios
 
-## Configurar y editar en pantalla
+- **Administrador** puede crear y editar obras, archivarlas o restaurarlas, activar la demo y gestionar usuarios. La primera cuenta se registra una sola vez. Una cuenta administradora conserva su propio acceso al editarse.
+- **Editor** puede editar el cierre o la ficha de las obras asignadas. Si recibe acceso a la demo también puede usar el chat y acciones que consumen créditos del proveedor configurado.
+- **Lector** consulta únicamente las obras asignadas. El servidor rechaza las escrituras y las consultas externas de este perfil.
+- En **Usuarios** selecciona las obras para cada cuenta, ajusta su rol, restablece la contraseña o desactiva su acceso. Los cambios de cuenta cierran sus sesiones. Cada usuario puede cambiar su contraseña en **Mi cuenta**. La sesión dura ocho horas como máximo.
+- La cartera y las cuentas se guardan en `ensayos.sqlite3.gestion.sqlite3`, junto a la base de la demo. Si defines `OBRA_DB`, el servidor añade `.gestion.sqlite3` a esa ruta para gestionar la cartera. Mantén ambas bases, las credenciales y la memoria de GRAIL fuera de Git.
 
-- La ficha permite editar nombre, ubicación y responsable incluso antes de instalar el ZIP. Se guarda en SQLite con revisión propia. Los cambios de nombre se muestran en la cabecera y conservan el identificador de la demo y sus referencias en GRAIL.
-- Abre [Configurar obra](http://127.0.0.1:8765/#obra), elige una partida, ajusta los campos disponibles y pulsa **Calcular impacto**. Revisa las diferencias antes de aplicar. El cierre mantiene su control de versiones. Un nuevo ensayo restaura la línea base y conserva la ficha.
-- El paquete original sigue siendo necesario para los cálculos de DEMO-01. La fecha de corte, el presupuesto contractual y el catálogo de 200 partidas están ligados a la red de dependencias. Esta versión admite correcciones de cierre y mantiene la línea base de referencia.
+## Crear y programar una obra
+
+En **Nueva obra** registra la ficha, las fechas, la venta neta y los gastos generales. Puedes guardar la ficha vacía de partidas y completar el presupuesto más adelante. Agrega hasta 1.000 partidas con código único, actividad, unidad, cantidad, precio, avance, costos y duración. Usa cantidades enteras e importes netos en CLP.
+
+Conecta actividades indicando los códigos de sus predecesoras separados por comas. La programación usa días corridos y relaciones fin-inicio sin desfase. Las partidas sin predecesoras se programan desde el inicio. Las partidas críticas tienen holgura cero frente al fin calculado. El avance valorizado usa el precio unitario de cada partida como ponderador. El costo proyectado suma costos reales, pendientes y gastos generales. El programa usa la duración total ingresada, sin estimar el rendimiento futuro.
+
+**Calcular impacto** muestra una vista previa. **Guardar obra** crea una revisión con autor y fecha. El servidor rechaza modificaciones sobre revisiones antiguas. Archivar conserva la información y bloquea la edición hasta que un administrador restaure la obra.
+
+Las obras propias tienen su ficha, partidas, cálculos e historial. El chat, GRAIL, el Controller, las promesas, el modelo de confiabilidad y los gemelos de P165 siguen vinculados exclusivamente a DEMO-01. La demo es compartida por los usuarios autorizados. Su ficha se edita en [Configurar obra](http://127.0.0.1:8765/demo#obra).
 
 ## Verificar la instalación
 
-Desde `mvp/` ejecuta `python3 -m unittest -v`. Sin el paquete se prueban el arranque, la ficha y el instalador y se omiten explícitamente los módulos que necesitan la demo. Con las tablas instaladas puedes ejecutar también `python3 -m unittest -v test_mvp`. Las 11 pruebas usan bases temporales. Con el servidor activo, comprueba en `/api/estado` que el escenario A1 tiene ocho personas, entrega el 2030-09-04 y utilidad de 43.926.426 CLP en un ensayo nuevo.
+Desde `mvp/` ejecuta `python3 -m unittest -v`. Las pruebas usan el conjunto versionado y bases temporales. En la demo, un ensayo nuevo con ocho personas debe mostrar entrega el 4 de septiembre de 2030 y $43.926.426 de utilidad.
 
 ## Ensayo técnico en tres minutos
 
@@ -110,7 +121,7 @@ El escritor conserva un proyecto por ensayo bajo `.grail/<nombre de base>/` junt
 
 ## Promesas de obra y aprendizaje supervisado
 
-Entra directamente en [Promesas](http://127.0.0.1:8765/#promesas) para capturar el compromiso sin mostrar primero el resumen. La navegación es libre. El registro corresponde al **saldo completo de una partida abierta** del ensayo al corte simulado del 15 de abril. No equivale a la recepción contractual H05.
+Entra directamente en [Promesas](http://127.0.0.1:8765/demo#promesas) para capturar el compromiso sin mostrar primero el resumen. La navegación es libre. El registro corresponde al **saldo completo de una partida abierta** del ensayo al corte simulado del 15 de abril. No equivale a la recepción contractual H05.
 
 1. Selecciona partida, responsable, rol y fechas. El inicio es también la fecha de necesidad de materiales. Indica personal previsto y confirmado, productividad previa en unidades por hora-persona, presupuesto, pedido, restricciones y referencia de evidencia. Para P165 se sugiere el avance aceptado dividido por las horas acumuladas.
 2. Al guardar, el servidor congela los datos, la versión base, el fin previsto por el motor y la predicción disponible. Las importaciones posteriores no reescriben esa fotografía. Se permite una promesa abierta por partida y ensayo.
@@ -134,7 +145,7 @@ Sin modelo compatible se puede registrar y verificar igualmente. Los datos de un
 
 ## Controller de obra y proveedores compatibles con OpenAI
 
-Con el [panel local](http://127.0.0.1:8765/#controller) activo, elige **Controller**. El modo inicial usa reglas locales. Admite consultas de una partida por vez y no modifica la obra. Para probar el flujo, pregunta por la utilidad, compara las dotaciones de P165, confirma el archivo 04 y repite la comparación. La nueva respuesta debe identificar P040 y explicar por qué reforzar P165 ya no adelanta la recepción.
+Con el [panel local](http://127.0.0.1:8765/demo#controller) activo, elige **Controller**. El modo inicial usa reglas locales. Admite consultas de una partida por vez y no modifica la obra. Para probar el flujo, pregunta por la utilidad, compara las dotaciones de P165, confirma el archivo 04 y repite la comparación. La nueva respuesta debe identificar P040 y explicar por qué reforzar P165 ya no adelanta la recepción.
 
 ### Configuración del servidor
 
@@ -165,7 +176,7 @@ La interfaz identifica quién seleccionó los temas y avisa si se descartó la p
 
 ## Gemelos de obra
 
-Abre [Gemelos](http://127.0.0.1:8765/#gemelos) para comparar las cuatro funciones o seleccionar una sola. Son vistas operativas de un mismo cierre con reglas deterministas. El controller puede seleccionarlas por lenguaje natural. El modelo no confirma condiciones ni toma decisiones.
+Abre [Gemelos](http://127.0.0.1:8765/demo#gemelos) para comparar las cuatro funciones o seleccionar una sola. Son vistas operativas de un mismo cierre con reglas deterministas. El controller puede seleccionarlas por lenguaje natural. El modelo no confirma condiciones ni toma decisiones.
 
 | Gemelo | Datos de la ficha | Respaldo de P165 |
 | --- | --- | --- |
@@ -214,7 +225,7 @@ Cada ciclo externo hace hasta dos solicitudes facturables. Solo para la demo sin
 
 ## Chat de obra con evidencia de ejecución
 
-Con el servidor local y el perfil DeepSeek Flash configurado, abre [Chat](http://127.0.0.1:8765/#chat). También puedes ejecutar `python3 conversar.py` desde `mvp/` con el servidor en 8765 para usar el agente desde una terminal. Ambos clientes invocan el mismo backend Python. La interfaz web usa HTML, CSS y JavaScript. El agente funciona sin abrir esa interfaz.
+Con el servidor local y el perfil DeepSeek Flash configurado, abre [Chat](http://127.0.0.1:8765/demo#chat). También puedes ejecutar `python3 conversar.py` desde `mvp/` con el servidor en 8765 para usar el agente desde una terminal. Ambos clientes invocan el mismo backend Python. La interfaz web usa HTML, CSS y JavaScript. El agente funciona sin abrir esa interfaz.
 
 ### Prueba para el jurado
 
@@ -224,19 +235,19 @@ Con el servidor local y el perfil DeepSeek Flash configurado, abre [Chat](http:/
 
 El modelo elige entre costos, Terreno, Dirección, Bodega, Administración, memoria GRAIL y el simulador. Puede solicitar una segunda ronda de fuentes. El motor calcula la red, el costo y las fechas. S05 devuelve los componentes de la diferencia. Flash calcula el neto y el servidor contrasta el resultado con la resta de componentes y la diferencia de utilidades. Una inconsistencia activa una corrección o un error visible. El control numérico no garantiza toda la interpretación en lenguaje natural. El registro exportado es una copia local editable.
 
-Cada envío puede generar hasta cinco llamadas externas. Solo usa la obra sintética. Se comparten la consulta, hasta seis preguntas anteriores del hilo, el contexto del cierre y los resultados seleccionados. Las conversaciones se guardan en el navegador por ensayo y se pueden eliminar. La terminal mantiene el contexto durante la sesión. El modo chat requiere Flash y no suplanta un fallo del modelo con una respuesta local. Las decisiones y autorizaciones permanecen en **Decisión**.
+Cada envío puede generar hasta cinco llamadas externas. Solo usa la obra sintética. Se comparten la consulta, hasta seis preguntas anteriores del hilo, el contexto del cierre y los resultados seleccionados. Las conversaciones se guardan en la pestaña por usuario y ensayo y se pueden eliminar. La terminal mantiene el contexto durante la sesión. El modo chat requiere Flash y no suplanta un fallo del modelo con una respuesta local. Las decisiones y autorizaciones permanecen en **Decisión**.
 
 ## Chat como inicio y ejecución en vivo
 
-[OdinIA](http://127.0.0.1:8765/) abre el chat. Desde la barra lateral puedes revisar el resumen, la investigación H05 y los gemelos. Los enlaces directos como `/#resumen` y `/#controller` siguen disponibles. Abrir la aplicación no consume llamadas a Flash.
+Al abrir [la demo](http://127.0.0.1:8765/demo) con permisos de edición se muestra el chat. Desde la barra lateral puedes revisar el resumen, la investigación H05 y los gemelos. Los enlaces directos como `/demo#resumen` y `/demo#controller` siguen disponibles. Abrir la aplicación no consume llamadas a Flash.
 
 Envía la primera consulta sugerida. Durante la espera, **Ejecución en vivo** muestra los eventos del servidor y el tiempo transcurrido. Despliega una herramienta para inspeccionar los datos del cierre. Los pasos dependen de la consulta y pueden terminar en el mismo milisegundo. El texto del modelo se publica completo después de la verificación. Las correcciones quedan registradas sin mostrar el borrador rechazado.
 
-Al terminar, abre **Cronología de la ejecución** o descarga el JSON del hilo. Los eventos se guardan en el navegador al terminar cada turno. Los turnos anteriores a esta función conservan sus fuentes originales. Una conexión interrumpida no se reanuda al recargar.
+Al terminar, abre **Cronología de la ejecución** o descarga el JSON del hilo. Los eventos se guardan en la pestaña hasta cerrar la sesión o la pestaña. Los hilos locales de versiones anteriores no se importan automáticamente. Una conexión interrumpida no se reanuda al recargar.
 
 ## Adjuntar documentos al chat
 
-En [Chat](http://127.0.0.1:8765/), pulsa **Adjuntar** o arrastra archivos a la conversación. Revisa la vista previa local. Escribe una pregunta o pulsa **Enviar** con el campo vacío para investigar riesgos y próximos pasos. El adjunto sigue activo en el hilo hasta quitarlo, sustituirlo, aplicarlo o recargar la página. Si vence, vuelve a subirlo.
+En [Chat](http://127.0.0.1:8765/demo#chat), pulsa **Adjuntar** o arrastra archivos a la conversación. Revisa la vista previa local. Escribe una pregunta o pulsa **Enviar** con el campo vacío para investigar riesgos y próximos pasos. El adjunto sigue activo en el hilo hasta quitarlo, sustituirlo, aplicarlo o recargar la página. Si vence, vuelve a subirlo.
 
 - **Acta PDF, DOCX o TXT**. Adjunta un solo archivo de hasta 2 MB. Revisa el texto y marca la casilla para compartirlo con Flash en esa consulta. Las referencias corresponden a páginas de PDF, párrafos del cuerpo de Word o líneas de TXT UTF-8. Máximo 12.000 caracteres y 200 fragmentos. Los PDF necesitan texto seleccionable, hasta 30 páginas y el ejecutable local `pdftotext` (paquete `poppler-utils` en Ubuntu). No hay OCR. Las actas se consultan en modo de lectura.
 - **Planillas CSV y XLSX**. Usa las plantillas de **Importar**. Hasta cinco archivos, 200 filas, 2 MB por archivo y 4 MB en conjunto. Cada partida puede aparecer una vez. Se valida todo el lote y se simula la obra antes de enviarlo a Flash. El modelo recibe las medidas modificadas y el impacto, sin archivos originales, nombres de archivos ni respaldos libres. Las herramientas consultan el escenario propuesto. GRAIL se reserva para el cierre confirmado. Si se simula además otra dotación, su beneficio toma la vista previa como base.
@@ -250,9 +261,9 @@ Adjunta `ejemplos/04_ruta.xlsx` a un ensayo nuevo. Pregunta «¿Cómo afecta la 
 
 ## Memoria documental y contradicciones
 
-En [Chat](http://127.0.0.1:8765/#chat) adjunta un acta, revisa la fecha de referencia y los datos detectados y pulsa **Archivar evidencia**. Este paso conserva el nombre y el texto extraído en SQLite. No requiere enviar el texto a Flash. Se crea una versión del ensayo sin cambiar los cálculos, las confirmaciones ni la decisión. Una planilla se archiva al confirmar su aplicación. Se conservan las medidas modificadas, la fila y la referencia de respaldo. No se conserva el binario de los adjuntos. Los documentos anteriores a esta función no se importan retroactivamente.
+En [Chat](http://127.0.0.1:8765/demo#chat) adjunta un acta, revisa la fecha de referencia y los datos detectados y pulsa **Archivar evidencia**. Este paso conserva el nombre y el texto extraído en SQLite. No requiere enviar el texto a Flash. Se crea una versión del ensayo sin cambiar los cálculos, las confirmaciones ni la decisión. Una planilla se archiva al confirmar su aplicación. Se conservan las medidas modificadas, la fila y la referencia de respaldo. No se conserva el binario de los adjuntos. Los documentos anteriores a esta función no se importan retroactivamente.
 
-En [Archivo](http://127.0.0.1:8765/#archivo) se muestran los documentos del ensayo, el estado de sincronización y las diferencias entre fuentes. El archivo permanece en el servidor aunque se borre el chat. Un nuevo ensayo conserva el anterior por separado. Usa solo datos sintéticos.
+En [Archivo](http://127.0.0.1:8765/demo#archivo) se muestran los documentos del ensayo, el estado de sincronización y las diferencias entre fuentes. El archivo permanece en el servidor aunque se borre el chat. Un nuevo ensayo conserva el anterior por separado. Usa solo datos sintéticos.
 
 ### Reproducir dos discrepancias
 

@@ -23,6 +23,7 @@ async function api(path,body){
  const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:data.version,...body})}:{};
  const r=await fetch('/api/'+path,opt);
  if(r.status===413)throw Error('El lote excede el límite de tamaño.');
+ if(r.status===401){location.replace('/');throw Error('Inicia sesión.')}
  const res=await r.json();
  if(!r.ok){
   if(r.status===409)await cargar();
@@ -39,11 +40,19 @@ async function action(accion,args={}){
  if(accion==='dotacion')motivo='';
  await cargar(res);aviso(data.historial[0].tipo+' · versión '+data.version);
 }
+const lecturaDemo=document.body.dataset.rol==='lector';
+if(lecturaDemo){
+ for(const k of ['chat','controller','importar','promesas','escenarios'])delete pages[k];
+ tab=paginaActual();
+ $('#reset').hidden=true;
+ $('#reset').nextElementSibling.hidden=true;
+}
 function paginaActual(){
  const key=location.hash.slice(1);
- return Object.hasOwn(pages,key)?key:'chat';
+ return Object.hasOwn(pages,key)?key:(document.body.dataset.rol==='lector'?'resumen':'chat');
 }
 function go(key){
+ if(!Object.hasOwn(pages,key))return;
  if(key!==paginaActual())history.pushState(null,'','#'+key);
  tab=key;aviso('');render();window.scrollTo(0,0);
 }
@@ -55,7 +64,7 @@ window.addEventListener('hashchange',()=>{
 function render(){
  if(tab!==paginaActual())history.replaceState(null,'','#'+tab);
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
- $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
+ $('#v').textContent=(lecturaDemo?'Solo lectura · ':'')+'Ensayo '+s.ronda+' · v'+data.version;
  $('#content').innerHTML=({resumen,chat,obra,archivo,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
  if(tab==='obra')prepararObra()
  if(tab==='chat')prepararChat()
@@ -296,6 +305,15 @@ document.addEventListener('change',ev=>{
  if(el.dataset.check)correr(()=>action('validar',{clave:el.dataset.check,valor:el.checked}));
 });
 for(const e of ['dragover','drop'])document.addEventListener(e,ev=>ev.preventDefault());
+if(lecturaDemo){
+ new MutationObserver(()=>{
+  document.querySelectorAll('#content [data-go],#content [data-n],#content .ajuste,#content .ficha button,#content [data-contraste],#content form button').forEach(x=>{
+   if(!x.dataset.go||!Object.hasOwn(pages,x.dataset.go))x.hidden=true;
+  });
+  document.querySelectorAll('#content .ficha input').forEach(x=>x.disabled=true);
+ }).observe($('#content'),{childList:true,subtree:true});
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 correr(()=>cargar());
 if(tab!=='obra')fichaAPI().then(nombreFicha).catch(e=>aviso(e.message,true));
 function formulario(r){

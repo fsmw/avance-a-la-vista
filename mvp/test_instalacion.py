@@ -1,13 +1,9 @@
-import base64
-import hashlib
-import io
 import json
 import os
 from pathlib import Path
 import tempfile
 from unittest import TestCase
 from unittest.mock import patch
-import zipfile
 
 import instalacion as app
 
@@ -17,8 +13,7 @@ class Instalacion(TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.raiz = Path(tmp.name)
-        for parche in (patch.multiple(app, ROOT=self.raiz, DESTINO=self.raiz/".local/demo-02",
-                                      _servicio=None, _al_abrir=None),
+        for parche in (patch.multiple(app, _servicio=None, _al_abrir=None),
                        patch.dict(os.environ,OBRA_DB=str(self.raiz/"estado.db"))):
             parche.start()
             self.addCleanup(parche.stop)
@@ -28,16 +23,13 @@ class Instalacion(TestCase):
         self.assertEqual(estado,codigo,body[:120])
         return json.loads(body)
 
-    def test_sin_csv(self):
+    def test_inicio_explicito(self):
         app.preparar()
-        with patch.object(app,"ROOT",Path(__file__).resolve().parent):
-            estado,_,pagina,_=app.responder("GET","/")
-            self.assertEqual(estado,200)
-            self.assertIn(b"Configura tu obra",pagina)
-        self.assertIn("datos/obras.example.csv",self.api("instalacion")["faltantes"])
+        self.assertIsNone(app._servicio)
         self.api("estado",codigo=503)
-        self.api("instalacion",dict(paquete="xxx"),422)
-        self.assertFalse(app.DESTINO.exists())
+        with patch.object(app,"ROOT",self.raiz), self.assertRaises(ValueError):
+            app.activar()
+        self.assertIsNone(app._servicio)
 
     def test_editar_ficha(self):
         ficha = self.api("ficha")
@@ -48,20 +40,8 @@ class Instalacion(TestCase):
         self.api("ficha",dict(ficha,revision=1,nombre=" "),422)
         self.api("ficha",dict(ficha,revision=1,corte="2030-01-01"),422)
 
-    def test_paquete(self):
-        b=io.BytesIO()
-        with zipfile.ZipFile(b,"w") as z:
-            z.writestr("Cerebro_Obra/datos/obras.csv","prueba")
-            z.writestr("../../archivo.py","omitir")
-        paquete=base64.b64encode(b.getvalue()).decode()
-        self.api("instalacion",dict(paquete=paquete),422)
-        self.assertFalse(app.DESTINO.exists())
-        with patch.object(app,"ARCHIVOS",{"datos/obras.csv":"incompatible"}):
-            self.api("instalacion",dict(paquete=paquete),422)
-        self.assertFalse(app.DESTINO.exists())
-        with patch.object(app,"ARCHIVOS",{"datos/obras.csv":hashlib.sha256(b"prueba").hexdigest()}):
-            app.instalar(paquete)
-            self.assertEqual(app.faltantes(),[])
-            self.assertEqual([p.name for p in app.DESTINO.rglob("*") if p.is_file()],["obras.csv"])
-        with patch.object(app,"_servicio",object()):
-            self.api("instalacion",dict(paquete=paquete),409)
+    def test_archivos(self):
+        import hashlib
+        self.assertEqual(len(app.ARCHIVOS),29)
+        for nombre,huella in app.ARCHIVOS.items():
+            self.assertEqual(hashlib.sha256((app.raiz()/nombre).read_bytes()).hexdigest(),huella)
