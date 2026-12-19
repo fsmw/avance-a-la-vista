@@ -18,6 +18,7 @@ Uso:
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -175,6 +176,11 @@ def extraer_mensajes(evento: dict) -> list[dict]:
                         item["pregunta_id"], item["respuesta"] = br["id"].split("|", 1)
                 elif m.get("type") == "button":                       # respuesta a botón de plantilla
                     item["texto"] = m["button"].get("text", "")
+                elif m.get("type") == "image":                        # foto de obra
+                    img = m.get("image", {})
+                    item["media_id"] = img.get("id")
+                    item["mime"] = img.get("mime_type", "image/jpeg")
+                    item["texto"] = img.get("caption", "")
                 out.append(item)
     return out
 
@@ -214,16 +220,98 @@ def responder_consulta(texto: str) -> str:
             return f"No puedo calcular ahora ({type(ex).__name__}). No entrego cifras sin cálculo."
     if t.strip() in {"hola", "hi", "buenas", "ayuda"}:
         return ("Hola, soy ODINA, el controller digital de la obra (ensayo con datos simulados). "
-                "Escribe 'estado P165' para ver la situación de la estructura metálica.")
+                "Escribe 'estado P165' para ver la situación de la estructura metálica, "
+                "o envíame una foto de terreno y te digo qué veo y qué recomiendo.")
     return "Recibido. Lo dejo registrado. Escribe 'estado P165' para ver la situación."
 
 
-def procesar_evento(evento: dict) -> list[dict]:
-    """Registra respuestas y devuelve los payloads de respuesta (para enviar o probar)."""
+# ------------------------------------------------------------------ fotos de obra
+FOTOS = AQUI / "registro" / "fotos"
+MODELO_FOTOS = os.environ.get("ODINA_MODELO_FOTOS", "claude-opus-5-5")
+TIPOS_IMAGEN = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+PROMPT_FOTO = """Eres ODINA, el controller digital de una obra de construcción en Chile (ensayo de hackatón).
+Te envían una foto tomada en terreno por WhatsApp. Responde en español de Chile, para leer en el celular, en menos de 900 caracteres, con este formato:
+
+📷 Qué veo: 1-2 líneas.
+⚠️ Riesgos: seguridad (EPP, altura, orden, andamios, excavaciones) y calidad (terminaciones, armaduras, humedad, fisuras), solo si se ven.
+✅ Recomendación: 1-3 acciones concretas, de la más urgente a la menos.
+❓ Para confirmar: qué dato o foto adicional falta para estar seguro.
+
+Reglas: describe solo lo visible. No inventes cifras de avance, costos ni fechas de la obra; si estimas algo desde la imagen, di que es una estimación visual. Si la foto no es de una obra, dilo en una línea y pide una foto de terreno. La decisión final es de la jefatura en el panel."""
+
+
+def descargar_media(media_id: str) -> tuple[bytes, str]:
+    """Descarga una imagen de WhatsApp: primero pide su URL temporal y luego los bytes (ambos con el token)."""
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    req = urllib.request.Request(f"https://graph.facebook.com/{GRAPH}/{media_id}", headers=auth)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        meta = json.load(r)
+    with urllib.request.urlopen(urllib.request.Request(meta["url"], headers=auth), timeout=30) as r:
+        return r.read(), meta.get("mime_type", "image/jpeg")
+
+
+def analizar_foto(datos: bytes, mime: str, nota: str = "") -> str:
+    """Pide a Claude un análisis breve de la foto. Si falta el SDK o la clave, lo dice sin inventar."""
+    if mime not in TIPOS_IMAGEN:
+        return "Recibí el archivo, pero solo puedo analizar fotos JPG, PNG o WebP."
+    try:
+        import anthropic
+    except ImportError:
+        return "Recibí tu foto y la guardé como evidencia, pero el análisis de fotos no está instalado (falta el paquete anthropic)."
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        return "Recibí tu foto y la guardé como evidencia, pero falta configurar ANTHROPIC_API_KEY para analizarla."
+    contenido = [{"type": "image", "source": {"type": "base64", "media_type": mime,
+                                              "data": base64.standard_b64encode(datos).decode("utf-8")}},
+                 {"type": "text", "text": f"Comentario de quien envía la foto: {nota}" if nota else "Analiza esta foto de terreno."}]
+    try:
+        cliente = anthropic.Anthropic()
+        pedido = dict(model=MODELO_FOTOS, max_tokens=16000, system=PROMPT_FOTO,
+                      output_config={"effort": "medium"}, messages=[{"role": "user", "content": contenido}])
+        try:   # si Claude declina por seguridad, el servidor reintenta con otro modelo (fallbacks)
+            r = cliente.beta.messages.create(**pedido, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        except TypeError:   # SDK antiguo sin el parámetro fallbacks
+            r = cliente.messages.create(**pedido)
+    except anthropic.RateLimitError:
+        return "Recibí tu foto, pero el servicio de análisis está saturado. Vuelve a enviarla en un minuto."
+    except anthropic.APIStatusError as ex:
+        print(f"Error de Claude {ex.status_code}: {ex.message}", file=sys.stderr)
+        return "Recibí tu foto y la guardé, pero no pude analizarla ahora."
+    except anthropic.APIConnectionError:
+        return "Recibí tu foto y la guardé, pero no hay conexión con el servicio de análisis."
+    if r.stop_reason == "refusal":
+        return "Recibí tu foto, pero no puedo analizar esta imagen. Envía otra foto de la obra."
+    texto = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
+    return (texto or "No logré describir la foto. Prueba con otra más cercana y con buena luz.")[:4000]
+
+
+def procesar_foto(m: dict) -> str:
+    """Descarga, guarda como evidencia (local, fuera de Git) y analiza una foto recibida."""
+    if SIMULADO:
+        return "[SIMULADO] Recibiría y analizaría la foto."
+    try:
+        datos, mime = descargar_media(m["media_id"])
+    except Exception as ex:
+        print("No pude descargar la foto:", ex, file=sys.stderr)
+        return "Recibí tu foto, pero no pude descargarla desde WhatsApp. Inténtalo de nuevo."
+    FOTOS.mkdir(parents=True, exist_ok=True)
+    ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(mime, "jpg")
+    (FOTOS / f"{m['id'].replace(':', '_')[-40:]}.{ext}").write_bytes(datos)
+    return analizar_foto(datos, mime, m.get("texto", ""))
+
+
+def procesar_evento(evento: dict, enviar=None) -> list[dict]:
+    """Registra respuestas y devuelve los payloads de respuesta (para enviar o probar).
+    Si se pasa `enviar`, los avisos inmediatos (ej. "analizando tu foto") salen antes del análisis."""
     salidas = []
     for m in extraer_mensajes(evento):
         nuevo = registrar(m)
         if not nuevo:
+            continue
+        if m["tipo"] == "image":
+            if enviar:
+                enviar(payload_texto(m["de"], "📷 Recibí tu foto. La estoy analizando, dame unos segundos…"))
+            salidas.append(payload_texto(m["de"], procesar_foto(m)))
             continue
         if m["pregunta_id"]:
             texto = f"Gracias. Registré tu respuesta «{m['texto']}» a {m['pregunta_id']} como evidencia."
@@ -260,7 +348,7 @@ class Webhook(BaseHTTPRequestHandler):
             return self._responder(401)
         self._responder(200)                                  # responder rápido; Meta reintenta si tardamos
         try:
-            for p in procesar_evento(json.loads(cuerpo)):
+            for p in procesar_evento(json.loads(cuerpo), enviar=_post):
                 _post(p)
         except Exception as ex:
             print("Error procesando evento:", ex, file=sys.stderr)

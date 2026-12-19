@@ -54,5 +54,19 @@ class Canal(unittest.TestCase):
         self.assertIn("ODINA", out[0]["text"]["body"])
 
 
+    def test_foto_se_extrae_y_responde(self):
+        m = {"id": "wamid.3", "from": "56933333333", "type": "image", "timestamp": "1",
+             "image": {"id": "MEDIA1", "mime_type": "image/jpeg", "caption": "losa piso 3"}}
+        extr = w.extraer_mensajes(evento(m))[0]
+        self.assertEqual((extr["media_id"], extr["mime"], extr["texto"]), ("MEDIA1", "image/jpeg", "losa piso 3"))
+        avisos = []
+        out = w.procesar_evento(evento(m), enviar=avisos.append)
+        self.assertIn("analizando", avisos[0]["text"]["body"])
+        self.assertEqual(len(out), 1)                                           # en modo simulado no llama a la red
+
+    def test_foto_formato_no_soportado(self):
+        self.assertIn("solo puedo analizar", w.analizar_foto(b"x", "application/pdf"))
+
+
 if __name__ == "__main__":
     unittest.main()
