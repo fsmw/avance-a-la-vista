@@ -51,3 +51,9 @@ El MVP local usa Python y SQLite. El jurado puede rectificar una partida, previs
 ## Datos y credenciales
 
 Mantén los archivos de obra, ejemplos de carga, ZIP, bases SQLite, memoria local de GRAIL, credenciales y archivos `.env` fuera de Git. Usa datos sintéticos identificados como tales. Revisa siempre el contenido de `git diff --cached` antes de confirmar.
+
+## Índice de confiabilidad de la promesa
+
+**OdinIA usará aprendizaje supervisado para generar el índice de confiabilidad.** La primera versión estimará, en una escala de 0 a 100, la probabilidad de que el alcance prometido se acepte a más tardar en la fecha comprometida. Se evalúa una promesa concreta con los antecedentes disponibles al emitirla. El índice es independiente de la utilidad conservada y de la evaluación de las personas.
+
+Comenzaremos con compromisos y resultados sintéticos para probar el entrenamiento y la calibración. La demo distinguirá estos experimentos de las reglas de factibilidad. Solo publicaremos probabilidades operativas después de validarlas con cierres reales independientes.
