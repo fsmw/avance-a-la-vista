@@ -3,6 +3,8 @@ from pathlib import Path
 import os,sqlite3,json,secrets,time,threading,mimetypes
 from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
+import controller
+import gateway
 import memoria
 import promesas
 import motor as m
@@ -124,7 +126,14 @@ def responder(method,target,body=b''):
             requiere(len(body)<=MAX,'Lote demasiado grande. Usa hasta 4 MB en total.',413)
             b=json.loads(body)
             requiere(isinstance(b,dict),'Se espera un objeto JSON.')
+            if path=='/api/controller':
+                try:
+                    return jsonresp(controller.consultar(DB,panel,b))
+                except controller.Conflicto:
+                    raise Falla(409,'El cierre cambió. Repite la consulta con la versión vigente.')
             return jsonresp(guardar(path,b))
+        if path=='/api/proveedores':
+            return jsonresp(dict(proveedores=gateway.opciones()))
         if path=='/api/promesas/ejemplos':
             with closing(sqlite3.connect(DB)) as con:
                 con.execute('BEGIN')

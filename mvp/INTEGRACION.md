@@ -96,3 +96,15 @@ Usar el identificador de la promesa devuelta y la versión vigente para cerrar.
 ```
 
 `GET /api/promesas/ejemplos` devuelve ejemplos simulados de compromisos en m² verificados en este ensayo. Cada registro incluye `promesa_id`, `entradas` y `resultado` con aceptación y etiqueta binaria de plazo. La predicción se realiza únicamente con la fotografía al emitir.
+
+## Controller de solo lectura
+
+`GET /api/proveedores` publica alias, modelo y condición externa. Reglas locales está siempre disponible con el identificador `reglas`. La configuración privada y las credenciales quedan en el servidor.
+
+`POST /api/controller` recibe la versión visible y una pregunta de 3 a 500 caracteres. Ejemplo:
+
+```json
+{"version":1,"proveedor":"reglas","pregunta":"¿Conviene reforzar P165 con 12 personas?"}
+```
+
+Devuelve `obra`, `version`, `ensayo`, `origen`, `aviso` y `bloques` de tema, texto y fuente. Si la versión cambia durante la consulta responde 409. Recarga el cierre antes de preguntar otra vez. Una consulta fuera de alcance o con partida inexistente devuelve 422. Se debe mostrar el aviso de respaldo local cuando corresponda.

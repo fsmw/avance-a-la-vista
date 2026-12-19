@@ -49,7 +49,7 @@ El MVP local usa Python y SQLite. El jurado puede rectificar una partida, previs
 
 - El motor calcula costos, ruta crítica y escenarios. La aplicación conserva las rectificaciones y decisiones por versión. La jefatura autoriza cada acción.
 - GRAIL registra los eventos del ensayo y sus partidas críticas o rectificadas por versión. Será la capa central de conocimiento para agentes y gemelos digitales.
-- Los modelos se conectarán mediante una API compatible con OpenAI `/v1`, con proveedor, URL base y modelo configurables. Explicarán los cálculos y citarán fuentes. El MVP de referencia funciona localmente con reglas.
+- El [Controller](mvp/README.md#controller-de-obra-y-proveedores-compatibles-con-openai) admite proveedores compatibles con OpenAI `/v1`. El modelo selecciona temas y el servidor verifica el plan, calcula y cita las fuentes. También funciona con reglas locales.
 - El despliegue previsto es un VPS Ubuntu con respaldo local. El servidor de demostración debe permanecer en localhost.
 
 ## Datos y credenciales

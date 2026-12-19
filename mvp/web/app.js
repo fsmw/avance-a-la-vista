@@ -13,8 +13,8 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={resumen:'Resumen',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
-let data,c,s,tab=location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
+pages={resumen:'Resumen',controller:'Controller',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+let data,c,s,tab=location.hash==='#controller'?'controller':location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
  if(x)timer=setTimeout(()=>aviso(''),8500);
@@ -43,7 +43,8 @@ function go(key){tab=key;aviso('');render();window.scrollTo(0,0)}
 function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
- $('#content').innerHTML=({resumen,partidas,importar,escenarios,promesas,registro})[tab]();
+ $('#content').innerHTML=({resumen,controller,partidas,importar,escenarios,promesas,registro})[tab]();
+ if(tab==='controller')prepararController();
  if(tab==='promesas')prepararPromesa();
  if(tab==='registro')leerMemoria($('#memoria'));
  if(tab==='partidas'){listado();$('#buscar').oninput=e=>{find=e.target.value;listado()};$('#filtro').onchange=e=>{filter=e.target.value;listado()}}
@@ -348,3 +349,56 @@ document.addEventListener('submit',ev=>{
   catch(e){aviso(e.message,true)}
  });
 });
+
+function controller(){
+ const ejemplos=['¿Qué utilidad y fecha de entrega proyectamos?','¿Qué partidas controlan el atraso?',
+  '¿Conviene reforzar P165 con 12 personas?','¿Qué falta para aprobar la decisión?',
+  '¿Se cumplieron las promesas de P165?','¿Qué cambios registró GRAIL?'];
+ return title('Controller de obra',tag('Solo lectura · v'+data.version))+`
+ <div class="split consulta">
+ <div class="stack">
+ <form class="card" id="consulta">
+ <h2><label for="pregunta">¿Qué necesitas revisar?</label></h2>
+ <textarea class="sp" required minlength="3" maxlength="500" rows="3" id="pregunta" placeholder="Pregunta por la obra o indica una partida, por ejemplo P165"></textarea>
+ <div class="between sp"><label>Motor de consulta <select id="proveedor"><option value="reglas">Reglas locales</option></select></label>
+ <button type="submit" class="primary">Consultar</button></div>
+ <small class="sp" id="privacidad">Las reglas locales funcionan sin conexión.</small>
+ </form>
+ <div id="respuesta" class="stack" aria-live="polite"></div></div>
+ <section class="card"><h2>Consultas sugeridas</h2>
+ ${ejemplos.map(q=>`<button type="button" class="sp small sugerencia">${q}</button>`).join('')}
+ <p class="muted sp">Cada consulta utiliza la versión vigente del ensayo. El modelo selecciona temas y el servidor obtiene las cifras y fuentes. La decisión sigue en manos de jefatura.</p></section></div>`;
+}
+async function prepararController(){
+ const form=$('#consulta'),selector=$('#proveedor'),campo=$('#pregunta'),panel=$('#respuesta'),nota=$('#privacidad');
+ const nombres={cierre:'Resultado proyectado',ruta:'Ruta crítica',alternativas:'Alternativas de P165',
+ partida:'Detalle de partida',decision:'Decisión de jefatura',promesas:'Compromisos',memoria:'Memoria verificada'};
+ document.querySelectorAll('.sugerencia').forEach(el=>el.onclick=()=>{campo.value=el.textContent;campo.focus()});
+ selector.onchange=()=>{
+  nota.textContent=selector.value==='reglas'?'Las reglas locales funcionan sin conexión.':
+   (selector.selectedOptions[0].dataset.externo==='true'?'Proveedor externo. ':'Modelo local. ')+
+   'Se envían tu pregunta, versión, ensayo y código de partida. Evita datos personales o confidenciales.';
+ };
+ form.onsubmit=async ev=>{
+  ev.preventDefault();
+  if(form.querySelector('button').disabled)return;
+  const pregunta=campo.value.trim(),proveedor=selector.value;
+  form.querySelector('button').disabled=true;
+  panel.textContent='Consultando el cierre y verificando fuentes…';
+  try{
+   const r=await api('controller',{pregunta,proveedor});
+   if(!form.isConnected||r.version!==data.version||r.ensayo!==s.ronda)return;
+   panel.innerHTML=`<div class="between"><b>${esc(pregunta)}</b>${tag(esc(r.origen)+' · v'+r.version)}</div>
+    ${r.aviso?`<div class="notice warn">${esc(r.aviso)}</div>`:''}
+    ${r.bloques.map(b=>`<section class="card"><h2>${esc(nombres[b.tema])}</h2><p>${esc(b.texto)}</p><small class="sp">Fuente · ${esc(b.fuente)}</small></section>`).join('')}`;
+  }catch(e){if(form.isConnected)panel.textContent=e.message;else aviso(e.message,true)}
+  finally{form.querySelector('button').disabled=false}
+ };
+ try{
+  const r=await api('proveedores');
+  for(const p of r.proveedores){
+   const opcion=new Option(p.id+' · '+p.modelo+(p.externo?' (externo)':''),p.id);
+   opcion.dataset.externo=String(p.externo);selector.add(opcion);
+  }
+ }catch{nota.textContent='No se pudieron cargar proveedores. Puedes usar las reglas locales.'}
+}
