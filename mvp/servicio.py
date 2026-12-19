@@ -4,6 +4,7 @@ import os,sqlite3,json,secrets,time,threading,mimetypes
 from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
 import controller
+import documentos
 import gateway
 import gemelos
 import investigacion
@@ -119,6 +120,32 @@ def modificar(s,b):
         return ('Aprobación' if accion=='aprobar' else 'Rechazo')+' · '+c['id'],s,decision
     raise Falla(422,'Acción desconocida.')
 
+def reservar(v, candidata, detalle):
+    with LOCK:
+        ahora = time.monotonic()
+        for clave in list(PREV):
+            if ahora - PREV[clave][0] >= 900:
+                del PREV[clave]
+        if len(PREV) >= 12:
+            PREV.pop(next(iter(PREV)))
+        token = secrets.token_urlsafe(20)
+        PREV[token] = (ahora, v, candidata, detalle)
+        return token
+
+
+def consulta(b, en_vivo=False):
+    adjunto = None
+    if "documento" in b:
+        with LOCK:
+            x = PREV.get(str(b["documento"]))
+            if not x or x[1] != b.get("version") or time.monotonic()-x[0] >= 900:
+                raise controller.Conflicto
+            if x[2] is None and b.get("compartir_texto") is not True:
+                raise ValueError("Confirma el envío del texto extraído a Flash.")
+            adjunto = x[2:]
+    return controller.consultar(DB, panel, b, en_vivo=en_vivo, adjunto=adjunto)
+
+
 def guardar(url,b):
     with LOCK,closing(sqlite3.connect(DB)) as con,con:
         con.execute('BEGIN IMMEDIATE')
@@ -129,14 +156,12 @@ def guardar(url,b):
         if url=='/api/previsualizar':
             res,candidata=g.previsualizar(s,b.get('archivos'))
             if candidata:
-                if len(PREV)>=12:PREV.pop(next(iter(PREV)))
-                token=secrets.token_urlsafe(20)
-                PREV[token]=(time.monotonic(),v,candidata,{**res})
-                res['token']=token
+                res["token"] = reservar(v, candidata, dict(res))
             return {**res,'version':v}
         if url=='/api/aplicar':
             x=PREV.get(str(b.get('token')))
             requiere(x and time.monotonic()-x[0]<900 and x[1]==v,'Previsualización vencida. Vuelve a validar.',409)
+            requiere(x[2] is not None,'Las actas son solo de lectura.')
             _,_,s,det=x
             anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,det)
         elif url=='/api/accion' and b.get('accion')=='investigar':
@@ -162,9 +187,15 @@ def responder(method,target,body=b''):
             requiere(len(body)<=MAX,'Lote demasiado grande. Usa hasta 4 MB en total.',413)
             b=json.loads(body)
             requiere(isinstance(b,dict),'Se espera un objeto JSON.')
+            if path=='/api/chat/documentos':
+                doc = documentos.extraer(b.get("archivo"))
+                with LOCK, closing(sqlite3.connect(DB)) as con:
+                    v, _ = ultimo(con)
+                    requiere(type(b.get("version")) is int and b["version"]==v, "El cierre cambió.",409)
+                    return jsonresp(dict(**doc, version=v, token=reservar(v,None,doc)))
             if path=='/api/controller':
                 try:
-                    return jsonresp(controller.consultar(DB,panel,b))
+                    return jsonresp(consulta(b))
                 except controller.Conflicto:
                     raise Falla(409,'El cierre cambió. Repite la consulta con la versión vigente.')
             return jsonresp(guardar(path,b))
@@ -218,10 +249,10 @@ def transmitir(body):
         b = json.loads(body)
         if not isinstance(b, dict) or b.get("modo") != "chat":
             raise ValueError("Se requiere una consulta de chat.")
-        for evento in controller.consultar(DB, panel, b, en_vivo=True):
+        for evento in consulta(b, en_vivo=True):
             yield linea(evento)
     except controller.Conflicto:
-        yield linea(dict(tipo="error", codigo=409, error="El cierre cambió. Repite la consulta."))
+        yield linea(dict(tipo="error", codigo=409, error="El cierre cambió o la vista previa venció. Vuelve a consultar."))
     except ValueError as exc:
         yield linea(dict(tipo="error", codigo=422, error=str(exc)[:300]))
     except Exception:

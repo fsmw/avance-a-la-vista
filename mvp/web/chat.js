@@ -2,18 +2,21 @@
 const archivoChat='odinia.chat.v1';
 let hilos=[],actual=null,espera=null;
 try{hilos=JSON.parse(localStorage.getItem(archivoChat)||'[]')}catch{}
-const herramientas={C01:'Costos',P02:'Dirección',R04:'Terreno',B03:'Bodega',T06:'Administración',S05:'Simulador',GRAIL:'Memoria'};
+const herramientas={DOC:'Vista previa',C01:'Costos',P02:'Dirección',R04:'Terreno',B03:'Bodega',T06:'Administración',S05:'Simulador',GRAIL:'Memoria'};
 function guardarChat(){
  try{localStorage.setItem(archivoChat,JSON.stringify(hilos))}
  catch{aviso('El historial solo está disponible en esta pestaña.',true)}
 }
 function burbuja(turno){
  const r=turno.respuesta,o=r?.operacion;
- const pregunta=`<div class="mensajeYo">${esc(turno.pregunta)}</div>`;
+ const pregunta=`<div class="mensajeYo">${turno.documento?`<small>${esc(turno.documento)}</small>`:''}<span>${esc(turno.pregunta)}</span></div>`;
  if(!r)return pregunta+`<div class="notice warn">${esc(turno.error)} <button class="repetir small">Reintentar</button></div>${actividad(turno.eventos)}`;
  return pregunta+`<article class="mensajeIA"><div class="between"><b>OdinIA · DeepSeek Flash</b>
  <small>v${r.version} · ${r.llamadas.length} llamadas · ${num(r.ms/1000,1)} s</small></div>
+ ${turno.documento?`<div class="sp">${tag(turno.impacto?'Vista previa · sin aplicar al analizar':'Documento · solo lectura',true)}</div>`:''}
  <p>${esc(r.texto)}</p>
+ ${turno.impacto?`<div class="notice ${turno.impacto.utilidad<0?'warn':''}"><b>Impacto del archivo · ${diff(turno.impacto.utilidad)} CLP</b><p>Entrega ${esc(turno.impacto.antes.entrega)} → ${esc(turno.impacto.despues.entrega)} · ${num(turno.impacto.dias)} días de variación</p></div>`:''}
+ ${r.citas?.length?`<details class="traza" open><summary>Referencias del documento</summary>${r.citas.map(x=>`<p><b>${esc(x.id)} · ${esc(x.origen)}</b> · ${esc(x.texto)}</p>`).join('')}</details>`:''}
  ${o?`<div class="cuenta"><div class="between"><b>Beneficio neto proyectado</b>${tag('Cálculo coincidente')}</div>
  <strong>${money(o.deepseek)}</strong>
  <div>Extensión evitada (${money(o.extension)}) − refuerzo adicional (${money(o.refuerzo)})</div>
@@ -50,14 +53,19 @@ function chat(){
  ${turnos.map(burbuja).join('')}
  ${trabajando?`<div class="mensajeYo">${esc(espera.pregunta)}</div><div id="actividadViva">${actividad(espera.eventos,true)||'Conectando con el controller…'}</div>`:''}
  </div>
- <form id="escribir"><textarea aria-label="Mensaje para OdinIA" placeholder="Pregunta por la obra…" rows="2" maxlength="800" required></textarea>
+ <div id="adjuntoChat"></div>
+ <form id="escribir">
+ <input type="file" hidden id="archivoChat" multiple accept=".csv,.xlsx,.txt,.pdf,.docx">
+ <button type="button" id="adjuntar" title="CSV, XLSX, PDF, DOCX o TXT" aria-label="Adjuntar documentos">＋ <span>Adjuntar</span></button>
+ <textarea aria-label="Mensaje para OdinIA" placeholder="Pregunta o arrastra un documento…" rows="2" maxlength="800" required></textarea>
  <button class="primary" type="submit" ${espera?'disabled':''}>Enviar ↑</button></form>
- <small class="pieChat">Solo datos sintéticos. Flash recibe tu pregunta, hasta seis preguntas previas y datos de herramientas. Solo lectura.</small>
+ <small class="pieChat">Solo datos sintéticos. Flash recibe tu pregunta, hasta seis preguntas previas y datos de herramientas. Adjunta CSV, XLSX, PDF, DOCX o TXT.</small>
  </section></div>`;
 }
 function prepararChat(){
  const log=$('#mensajes'),form=$('#escribir'),campo=form.querySelector('textarea');
  log.scrollTop=log.scrollHeight;
+ prepararAdjunto(form,campo);
  $('#nuevoChat').onclick=()=>{actual={ensayo:s.ronda,turnos:[]};render()};
  document.querySelectorAll('[data-hilo]').forEach(el=>el.onclick=()=>{
   actual=hilos.filter(h=>h.ensayo===s.ronda)[Number(el.dataset.hilo)];render();
@@ -77,20 +85,27 @@ function prepararChat(){
  }
  document.querySelectorAll('.ejemploChat').forEach(el=>el.onclick=()=>{campo.value=el.textContent;campo.focus()});
  document.querySelectorAll('.repetir').forEach(el=>el.onclick=()=>{
-  campo.value=el.parentElement.previousElementSibling.textContent;campo.focus();
+  campo.value=el.parentElement.previousElementSibling.querySelector("span").textContent;campo.focus();
  });
  campo.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}};
  form.onsubmit=async e=>{
   e.preventDefault();
-  const pregunta=campo.value.trim();
+  const adjunto=adjuntos.get(actual);
+  if(adjunto && (adjunto.error||!adjunto.token||adjunto.version!==data.version||adjunto.tipo==='texto'&&!$('#aceptarTexto')?.checked)){
+   aviso('Revisa el adjunto antes de enviarlo.',true);return;
+  }
+  const pregunta=campo.value.trim()||(adjunto?preguntaDoc:'');
   if(!pregunta||espera)return;
   const hilo=actual||{ensayo:s.ronda,turnos:[]};
-  actual=hilo;espera={hilo,pregunta,version:data.version,eventos:[]};
+  actual=hilo;espera={hilo,pregunta,version:data.version,eventos:[],adjunto};
   hilos=[hilo,...hilos.filter(h=>h!==hilo)];
   const previas=hilo.turnos.filter(t=>t.respuesta).slice(-6).map(t=>t.pregunta);
   render();
-  const turno={pregunta,eventos:espera.eventos};
-  try{turno.respuesta=await recibirEventos(espera,previas)}
+  const turno={pregunta,eventos:espera.eventos,documento:adjunto?.nombre,impacto:adjunto?.impacto};
+  try{
+   turno.respuesta=await recibirEventos(espera,previas);
+   if(adjunto)adjunto.analizado=true;
+  }
   catch(e){turno.error=e.message}
   hilo.turnos.push(turno);espera=null;guardarChat();
   if(tab==='chat'){
@@ -98,7 +113,7 @@ function prepararChat(){
     const borrador=$('#escribir textarea').value;
     render();$('#escribir textarea').value=borrador;$('#escribir textarea').focus();
    }
-   else $('#escribir button').disabled=false;
+   else prepararAdjunto($('#escribir'),$('#escribir textarea'));
   }
  };
 }
@@ -119,6 +134,7 @@ function actividad(eventos,abierta=false){
  if(!eventos?.length)return '';
  const items=eventos.map(e=>{
   const nombres={
+   documento:'Adjunto · '+e.fragmentos+' referencias · '+(e.clase==='texto'?'lectura':'simulación sin aplicar'),
    cierre:'Cierre v'+e.version+' · ensayo '+e.ensayo,
    consulta:'Consultando a DeepSeek Flash · ronda '+e.ronda,
    proveedor:'Flash respondió'+(e.tokens?' · '+num(e.tokens)+' tokens':''),
@@ -140,7 +156,8 @@ function actividad(eventos,abierta=false){
 async function recibirEventos(solicitud,previas){
  const {pregunta,version,eventos}=solicitud;
  const res=await fetch('/api/chat/eventos',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({modo:'chat',version,pregunta,previas})});
+  body:JSON.stringify({modo:'chat',version,pregunta,previas,documento:solicitud.adjunto?.token,
+    compartir_texto:solicitud.adjunto?.tipo==='texto'})});
  if(!res.ok||!res.body)throw Error('No se pudo iniciar la consulta. Revisa el servidor.');
  const lector=res.body.getReader(),decoder=new TextDecoder();
  let buffer='';
@@ -154,7 +171,10 @@ async function recibirEventos(solicitud,previas){
    for(const fila of filas){
     const e=JSON.parse(fila);
     if(e.tipo==='error'){
-     if(e.codigo===409)await cargar();
+     if(e.codigo===409){
+      if(solicitud.adjunto)solicitud.adjunto.error='Vista previa vencida. Vuelve a adjuntar el documento.';
+      await cargar();
+     }
      throw Error(e.error);
     }
     if(data.version!==version)throw Error('El cierre cambió. Vuelve a consultar.');
@@ -177,4 +197,75 @@ async function recibirEventos(solicitud,previas){
    }
   }
  }finally{await lector.cancel().catch(()=>{})}
+}
+
+// Los tokens y el texto íntegro quedan fuera del historial y del JSON exportado.
+const adjuntos=new WeakMap();
+const preguntaDoc='Analiza el adjunto, contrasta con los gemelos e identifica riesgos y próximos pasos.';
+function prepararAdjunto(form,campo){
+ const panel=$('#adjuntoChat'),archivo=$('#archivoChat'),zona=$('.conversacion');
+ const enviar=form.querySelector('[type=submit]');
+ const adjunto=adjuntos.get(actual);
+ $('#adjuntar').disabled=!!espera;
+ $('#adjuntar').onclick=()=>archivo.click();
+ archivo.onchange=()=>cargarAdjunto([...archivo.files],form,campo);
+ zona.ondragover=e=>{e.preventDefault();zona.classList.add('arrastre')};
+ zona.ondragleave=()=>zona.classList.remove('arrastre');
+ zona.ondrop=e=>{
+  e.preventDefault();zona.classList.remove('arrastre');
+  if(!espera)cargarAdjunto([...e.dataTransfer.files],form,campo);
+ };
+ campo.required=!adjunto?.token;
+ campo.placeholder=adjunto?.token?'Pregunta por el archivo o envía para analizar…':'Pregunta o arrastra un documento…';
+ enviar.disabled=!!espera;
+ panel.innerHTML='';
+ if(!adjunto||espera?.hilo===actual)return;
+ const a=adjunto,vencido=a.version!==data.version;
+ enviar.disabled=!!espera||!a.token||!!a.error||vencido||a.tipo==='texto';
+ panel.innerHTML=`<div class="bandeja">
+ <div class="between"><b>${esc(a.nombre)}</b><button class="small" id="quitarDoc">Quitar</button></div>
+ ${vencido?'El cierre cambió. Adjunta de nuevo.':a.error?`<div class="notice warn">${esc(a.error)}</div>`:
+ a.cargando?'Leyendo y validando en el servidor local…':
+ a.tipo==='texto'?`<details><summary>Revisar texto extraído · ${Object.keys(a.fragmentos).length} referencias</summary>
+ ${Object.entries(a.fragmentos).map(([id,f])=>`<p><b>${id} · ${esc(f.origen)}</b> ${esc(f.texto)}</p>`).join('')}</details>
+ <label><input type="checkbox" id="aceptarTexto"> Enviar el texto extraído a Flash. Las citas se guardarán en este navegador.</label>`:
+ `<div>${a.leidas} ${a.leidas===1?"fila":"filas"} · ${a.filas.length} ${a.filas.length===1?"partida modificada":"partidas modificadas"} · Sin aplicar</div>
+ ${a.errores.map(e=>`<p class="bad">${esc(e.archivo)} · fila ${e.fila} · ${esc(e.detalle)}</p>`).join('')}
+ ${a.impacto?`<details><summary>Revisar cambios · ${diff(a.impacto.utilidad)} CLP · ${num(a.impacto.dias)} días</summary>
+ ${impacto(a.impacto)}${cambios(a.filas)}</details>`:''}
+ ${a.avisos.map(x=>`<p>${esc(x)}</p>`).join('')}
+ ${a.analizado?`<button class="small" id="confirmarDoc">Aplicar al cierre…</button>`:'<small>Flash recibe medidas y cambios. Los respaldos libres permanecen en el servidor.</small>'}`}</div>`;
+ $('#quitarDoc').onclick=()=>{adjuntos.delete(actual);archivo.value='';prepararAdjunto(form,campo)};
+ const aceptar=$('#aceptarTexto');
+ if(aceptar)aceptar.onchange=()=>{enviar.disabled=!aceptar.checked||!!espera};
+ const aplicar=$('#confirmarDoc');
+ if(aplicar)aplicar.onclick=async()=>{
+  if(espera||!confirm('¿Aplicar los cambios de '+a.filas.length+' partidas al cierre? Se invalidarán las verificaciones anteriores.'))return;
+  const hilo=actual;
+  aplicar.disabled=enviar.disabled=true;
+  try{
+   const res=await api('aplicar',{version:a.version,token:a.token});
+   adjuntos.delete(hilo);motivo='';await cargar(res);aviso('Carga confirmada · v'+res.version);
+  }catch(e){
+   a.error=e.message;
+   if(tab==='chat'&&actual===hilo)prepararAdjunto($('#escribir'),$('#escribir textarea'));
+   aviso(e.message,true);
+  }
+ };
+}
+async function cargarAdjunto(files,form,campo){
+ if(!files.length||espera)return;
+ if(!actual)actual={ensayo:s.ronda,turnos:[]};
+ const hilo=actual;
+ const a={nombre:files.map(f=>f.name).join(' · '),version:data.version,cargando:true};
+ adjuntos.set(hilo,a);prepararAdjunto(form,campo);
+ try{
+  const archivos=await codificarArchivos(files);
+  const tabla=files.every(f=>/\.(csv|xlsx)$/i.test(f.name));
+  if(!tabla&&(files.length!==1||!(/\.(txt|docx|pdf)$/i.test(files[0].name))))throw Error('Adjunta una sola acta PDF, DOCX o TXT, o un lote de hasta cinco CSV y XLSX.');
+  const r=tabla?await api('previsualizar',{archivos,version:a.version}):await api('chat/documentos',{archivo:archivos[0],version:a.version});
+  Object.assign(a,r);
+ }catch(e){a.error=e.message}
+ a.cargando=false;
+ if(actual===hilo&&tab==='chat'&&adjuntos.get(hilo)===a)prepararAdjunto($('#escribir'),$('#escribir textarea'));
 }

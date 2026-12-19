@@ -227,3 +227,17 @@ Cada envío puede generar hasta cinco llamadas externas. Solo usa la obra sinté
 Envía la primera consulta sugerida. Durante la espera, **Ejecución en vivo** muestra los eventos del servidor y el tiempo transcurrido. Despliega una herramienta para inspeccionar los datos del cierre. Los pasos dependen de la consulta y pueden terminar en el mismo milisegundo. El texto del modelo se publica completo después de la verificación. Las correcciones quedan registradas sin mostrar el borrador rechazado.
 
 Al terminar, abre **Cronología de la ejecución** o descarga el JSON del hilo. Los eventos se guardan en el navegador al terminar cada turno. Los turnos anteriores a esta función conservan sus fuentes originales. Una conexión interrumpida no se reanuda al recargar.
+
+## Adjuntar documentos al chat
+
+En [Chat](http://127.0.0.1:8765/), pulsa **Adjuntar** o arrastra archivos a la conversación. Revisa la vista previa local. Escribe una pregunta o pulsa **Enviar** con el campo vacío para investigar riesgos y próximos pasos. El adjunto sigue activo en el hilo hasta quitarlo, sustituirlo, aplicarlo o recargar la página. Si vence, vuelve a subirlo.
+
+- **Acta PDF, DOCX o TXT**. Adjunta un solo archivo de hasta 2 MB. Revisa el texto y marca la casilla para compartirlo con Flash en esa consulta. Las referencias corresponden a páginas de PDF, párrafos del cuerpo de Word o líneas de TXT UTF-8. Máximo 12.000 caracteres y 200 fragmentos. Los PDF necesitan texto seleccionable, hasta 30 páginas y el ejecutable local `pdftotext` (paquete `poppler-utils` en Ubuntu). No hay OCR. Las actas se consultan en modo de lectura.
+- **Planillas CSV y XLSX**. Usa las plantillas de **Importar**. Hasta cinco archivos, 200 filas, 2 MB por archivo y 4 MB en conjunto. Cada partida puede aparecer una vez. Se valida todo el lote y se simula la obra antes de enviarlo a Flash. El modelo recibe las medidas modificadas y el impacto, sin archivos originales, nombres de archivos ni respaldos libres. Las herramientas consultan el escenario propuesto. GRAIL se reserva para el cierre confirmado. Si se simula además otra dotación, su beneficio toma la vista previa como base.
+- **Confirmación**. Solo una planilla válida con cambios puede aplicarse. Después del análisis revisa los valores y pulsa **Aplicar al cierre** para confirmar. La operación invalida las verificaciones anteriores. Quitar el adjunto de la conversación deja el cierre intacto.
+
+Usa únicamente datos sintéticos. El servidor conserva temporalmente hasta doce vistas previas en memoria. Son válidas por quince minutos como máximo y se invalidan al escribir en el ensayo. El historial local y la descarga JSON contienen el nombre del archivo, la respuesta, las citas seleccionadas y los datos de ejecución. El texto compartido puede aparecer en esas citas. El control de referencias comprueba que existan y muestra el original. La interpretación del modelo requiere revisión humana.
+
+### Prueba de demostración
+
+Adjunta `ejemplos/04_ruta.xlsx` a un ensayo nuevo. Pregunta «¿Cómo afecta la planilla a H05 y a la utilidad? ¿Qué debe revisar Dirección?». Compara el cierre del 4 de septiembre con la propuesta del 16. Deberías observar doce días adicionales y una variación de −$5.400.000. Quita la planilla para conservar el cierre.
