@@ -116,7 +116,7 @@ def responder_tema(tema, panel, recuerdos, partida):
     return dict(tema=tema, texto=texto, fuente=fuente)
 
 
-def consultar(db, panel_fn, b):
+def consultar(db, panel_fn, b, *, en_vivo=False):
     proveedor = b.get("proveedor", "reglas")
     if not isinstance(proveedor, str):
         raise ValueError("Proveedor inválido.")
@@ -134,7 +134,8 @@ def consultar(db, panel_fn, b):
                 raise Conflicto
 
     if b.get("modo") == "chat":
-        return agente_chat.conversar(panel, recuerdos, b, vigente)
+        ejecutar = agente_chat.ejecutar if en_vivo else agente_chat.conversar
+        return ejecutar(panel, recuerdos, b, vigente)
     if b.get("modo") == "investigar":
         resultado = autonomia.investigar(panel, recuerdos, proveedor, vigente)
         vigente()

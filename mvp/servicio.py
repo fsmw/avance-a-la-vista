@@ -207,3 +207,22 @@ def responder(method,target,body=b''):
                     return archivo((ROOT/folder/name).read_bytes(),name,folder=='ejemplos')
         raise Falla(404,'No existe esta ruta.')
     except (Falla,ValueError,TypeError) as ex:return jsonresp({'error':str(ex)[:300]},getattr(ex,'status',422))
+
+
+def transmitir(body):
+    """Un objeto JSON por línea. Los errores terminales nunca contienen la salida sin validar."""
+    def linea(evento):
+        return (json.dumps(evento, ensure_ascii=False) + "\n").encode()
+
+    try:
+        b = json.loads(body)
+        if not isinstance(b, dict) or b.get("modo") != "chat":
+            raise ValueError("Se requiere una consulta de chat.")
+        for evento in controller.consultar(DB, panel, b, en_vivo=True):
+            yield linea(evento)
+    except controller.Conflicto:
+        yield linea(dict(tipo="error", codigo=409, error="El cierre cambió. Repite la consulta."))
+    except ValueError as exc:
+        yield linea(dict(tipo="error", codigo=422, error=str(exc)[:300]))
+    except Exception:
+        yield linea(dict(tipo="error", codigo=500, error="La ejecución se interrumpió."))

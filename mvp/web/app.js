@@ -13,7 +13,7 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={resumen:'Resumen',chat:'Chat',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+pages={chat:'Chat',resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
 let data,c,s,tab=paginaActual(),sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
@@ -35,13 +35,13 @@ async function cargar(res){
 }
 async function action(accion,args={}){
  const res=await api('accion',{accion,...args});
- if(accion==='reiniciar'){sel='P165';find='';filter='todas';files=[];rol='consulta';motivo='';tab=tab==='promesas'?'promesas':'resumen'}
+ if(accion==='reiniciar'){sel='P165';find='';filter='todas';files=[];rol='consulta';motivo='';tab=tab==='promesas'?'promesas':'chat'}
  if(accion==='dotacion')motivo='';
  await cargar(res);aviso(data.historial[0].tipo+' · versión '+data.version);
 }
 function paginaActual(){
  const key=location.hash.slice(1);
- return Object.hasOwn(pages,key)?key:'resumen';
+ return Object.hasOwn(pages,key)?key:'chat';
 }
 function go(key){
  if(key!==paginaActual())history.pushState(null,'','#'+key);
@@ -278,7 +278,7 @@ document.addEventListener('click',ev=>{
   }
   if(el.id==='cancelar')return elegir([]);
   if(el.id==='aplicar'&&prev?.token){
-   const res=await api('aplicar',{token:prev.token});files=[];motivo='';tab=tab==='promesas'?'promesas':'resumen';await cargar(res);window.scrollTo(0,0);aviso('Carga aplicada. Verifica la utilidad, el plazo y la ruta.');return
+   const res=await api('aplicar',{token:prev.token});files=[];motivo='';tab=tab==='promesas'?'promesas':'chat';await cargar(res);window.scrollTo(0,0);aviso('Carga aplicada. Verifica la utilidad, el plazo y la ruta.');return
   }
   if(el.id==='reset'&&confirm('¿Volver al cierre original con 8 personas? El historial de ensayos se conserva.'))return action('reiniciar',{confirmar:'NUEVO_ENSAYO'});
   if(el.id==='tension'){stress=stress?null:await api('tension');if(stress&&stress.version!==data.version){await cargar();throw Error('El cierre cambió. Vuelve a probar.')}render();return}

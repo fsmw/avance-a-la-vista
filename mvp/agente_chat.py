@@ -131,14 +131,18 @@ def verificar(plan, resultados, panel):
     return dict(texto=re.sub(patron, insertar, texto), fuentes=fuentes, operacion=operacion)
 
 
-def conversar(panel, memoria, b, vigente):
+def ejecutar(panel, memoria, b, vigente):
     pregunta, previas = b.get("pregunta"), b.get("previas", [])
     if (not isinstance(pregunta, str) or not 1 <= len(pregunta.strip()) <= 800
             or not isinstance(previas, list) or len(previas) > 6
             or any(not isinstance(p, str) or len(p)>800 for p in previas)):
         raise ValueError("Revisa la pregunta o el historial.")
     inicio = time.monotonic()
+    def evento(tipo, **campos):
+        return dict(tipo=tipo, ms=round(1000*(time.monotonic()-inicio)), **campos)
+
     resultados, pasos, registro = {}, [], []
+    yield evento("cierre", version=panel["version"], ensayo=panel["estado"]["ronda"])
     contexto = dict(catalogo=CATALOGO.copy(), preguntas_anteriores=previas, pregunta=pregunta,
                     version=panel["version"], ensayo=panel["estado"]["ronda"],
                     equipo_vigente=panel["estado"]["personas"], resultados=resultados)
@@ -149,6 +153,7 @@ def conversar(panel, memoria, b, vigente):
             guia += " Ya recibiste resultados. Concluye ahora salvo que falte una fuente nueva imprescindible."
         if contexto["debes_concluir"]:
             guia += " No consultes más herramientas. Devuelve ahora texto, fuentes y neto."
+        yield evento("consulta", ronda=vuelta+1)
         vigente()
         try:
             plan = gateway.solicitar("deepseek", guia, json.dumps(contexto, ensure_ascii=False),
@@ -156,6 +161,7 @@ def conversar(panel, memoria, b, vigente):
         except gateway.NoDisponible:
             raise ValueError("Flash no está disponible. No se generó una respuesta de IA.") from None
         vigente()
+        yield evento("proveedor", ronda=vuelta+1, tokens=registro[-1].get("tokens") if registro else None)
         if not isinstance(plan, dict):
             break
         if "consultar" in plan and not contexto["debes_concluir"]:
@@ -169,21 +175,35 @@ def conversar(panel, memoria, b, vigente):
                     or len(set(claves)) != len(claves) or not isinstance(plan["partida"], str)
                     or (resultados and plan["partida"] != contexto["partida"])
                     or type(plan["personas"]) is not int):
+                yield evento("correccion")
                 contexto["correccion"] = "Usa solo herramientas nuevas del catálogo o concluye con los datos obtenidos."
                 continue
+            yield evento("plan", herramientas=claves, partida=plan["partida"])
             for k in claves:
                 contexto["catalogo"].pop(k)
                 resultados[k] = consultar(k, panel, memoria, plan["partida"], plan["personas"])
+                yield evento("herramienta", codigo=k, partida=plan["partida"], datos=resultados[k])
             contexto["partida"] = plan["partida"]
             pasos.append(dict(ronda=vuelta+1, propuesta=original, solicitud=plan, datos={k:resultados[k] for k in claves}))
         elif resultados:
+            yield evento("verificacion")
             try:
                 respuesta = verificar(plan, resultados, panel)
             except ValueError:
+                yield evento("correccion")
                 contexto["correccion"] = "Revisa neto, fuentes y marcadores. Si usaste S05 incluye {S05.neto} y ningún otro importe. Concluye."
                 continue
-            return dict(**respuesta, salida_modelo=plan, pasos=pasos, llamadas=registro, version=panel["version"],
-                        ensayo=contexto["ensayo"], ms=round(1000*(time.monotonic()-inicio)))
+            vigente()
+            yield evento("resultado", **respuesta, salida_modelo=plan, pasos=pasos,
+                         llamadas=registro, version=panel["version"], ensayo=contexto["ensayo"])
+            return
         else:
+            yield evento("correccion")
             contexto["correccion"] = "Consulta una fuente del catálogo antes de responder."
     raise ValueError("No se pudo verificar la respuesta de Flash. Reformula la pregunta.")
+
+def conversar(panel, memoria, b, vigente):
+    for evento in ejecutar(panel, memoria, b, vigente):
+        if evento["tipo"] == "resultado":
+            evento.pop("tipo")
+            return evento

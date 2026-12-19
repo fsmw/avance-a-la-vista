@@ -1,7 +1,8 @@
 """Entrada opcional FastAPI para integrar el frontend de Francisco."""
 from fastapi import FastAPI,Response,Request
 from fastapi.middleware.cors import CORSMiddleware
-from servicio import preparar,responder,MAX
+from fastapi.responses import StreamingResponse
+from servicio import preparar,responder,MAX,transmitir
 app=FastAPI(title='OdinIA · DEMO-01',version='0.2.0')
 app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:5173','http://127.0.0.1:5173'],allow_methods=['POST','GET'],allow_headers=['Content-Type'])
 preparar()
@@ -16,6 +17,13 @@ def ejemplos():return send('GET','/api/promesas/ejemplos')
 def gemelos(request:Request):return send('GET','/api/gemelos?'+request.url.query)
 @app.get('/api/proveedores')
 def proveedores():return send('GET','/api/proveedores')
+@app.post('/api/chat/eventos')
+async def eventos(request:Request):
+    body = await request.body()
+    if len(body) > MAX:
+        return Response(status_code=413)
+    return StreamingResponse(transmitir(body), media_type='application/x-ndjson',
+                             headers={'Cache-Control':'no-store', 'X-Accel-Buffering':'no'})
 @app.post('/api/controller')
 def consulta(datos:dict):
     import json
