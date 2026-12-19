@@ -112,7 +112,7 @@ def previsualizar(state,archivos):
     if not filas:
         avisos.append('Los datos coinciden con el cierre vigente. No hay cambios para aplicar.')
         return res,None
-    post.update(checks={})
+    post.update(checks={},reportes={})
     nuevo=m.calcular(post)
     for r in nuevo['partidas']:
         if r['avance'] and any(u['id'] in r['predecesoras'] and u['proyectado']>=str(m.CUT) and u['duracion']>0 for u in nuevo['partidas']):

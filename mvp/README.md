@@ -156,3 +156,26 @@ Desde `mvp/`, crea `.local/proveedores.json` siguiendo [el ejemplo](proveedores.
 El agente selecciona herramientas de lectura para cierre, ruta, alternativas de P165, partida, promesas, memoria o decisión. El modelo devuelve un plan acotado con referencias a temas. El servidor rechaza campos adicionales, versiones incorrectas, partidas distintas o temas inválidos. Un plan no puede aportar cifras, prosa ni autorizaciones. El servidor construye la respuesta y las citas desde la misma fotografía de SQLite y el cálculo del motor. Antes de responder comprueba que siga vigente. El control de GRAIL usa las referencias ya sincronizadas del ensayo y comprueba su categoría y los valores de la última versión.
 
 La interfaz identifica quién seleccionó los temas y avisa si se descartó la propuesta. Cada pregunta es independiente. La clasificación puede omitir matices. Sin soporte para escritura, ejecución de instrucciones, herramientas arbitrarias o evaluación de textos libres generados por un LLM. Mantener el servidor en localhost mientras no tenga autenticación ni permisos reales.
+
+## Gemelos de obra
+
+Abre [Gemelos](http://127.0.0.1:8765/#gemelos) para comparar las cuatro funciones o seleccionar una sola. Son vistas operativas de un mismo cierre con reglas deterministas. El controller puede seleccionarlas por lenguaje natural. El modelo no confirma condiciones ni toma decisiones.
+
+| Gemelo | Datos de la ficha | Respaldo de P165 |
+| --- | --- | --- |
+| Dirección de obra | Recepción, utilidad, ruta crítica, holgura y compromiso | Presupuesto y atribuciones |
+| Administración | Costos, órdenes de compra, vigencia y control del acta | Fabricación y oferta |
+| Jefatura de terreno | Avance, saldo, cuadrilla, productividad y meta | Personal y frentes paralelos |
+| Bodega | Disponible, cuarentena, consumo conciliado y reposición | Disponibilidad de placa |
+
+Todas las partidas se pueden consultar. Solo P165 tiene ofertas de refuerzo y preguntas que alimentan la decisión. Las fichas de Terreno y Bodega excluyen montos. Seleccionar un rol no autentica a la persona. La API general y la bitácora de esta demo local siguen disponibles a quien use el panel.
+
+### Ensayo de decisión
+
+1. En Bodega de P165 revisa el faltante de placa del corte original. De 334,750 m² teóricos, resta 241,020 m² consumidos, 0 en terreno y 89,044 m² disponibles. Faltan 4,686 m². El saldo físico no se modifica al responder. Una rectificación de avance exige volver a conciliar los materiales.
+2. Registra «No» o «Por verificar» con un folio o motivo. La condición queda abierta. En Decisión, una casilla con respuesta específica se actualiza desde Gemelos para evitar que un clic invalide el bloqueo.
+3. Confirma los cuatro respaldos solo si el ejercicio aporta evidencia. Revisa la alternativa y el vencimiento. La jefatura simulada conserva la aprobación o el rechazo con motivo.
+4. Pulsa **Actualizar memoria** tras la sincronización. Cada ficha muestra hasta tres respuestas de ese rol y partida entre los últimos 30 eventos verificados. GRAIL relaciona el rol con el evento y la partida. El folio libre se conserva solo en SQLite.
+5. Antes de cerrar una decisión, cambia la dotación o aplica el archivo 04. Los respaldos vuelven a quedar pendientes. Los antecedentes anteriores siguen en la memoria, pero no autorizan la propuesta nueva. En el archivo 04, Dirección identifica que P040 controla la entrega.
+
+Una oferta vencida, una decisión cerrada o la finalización de P165 impiden registrar nuevos respaldos para el refuerzo. Iniciar otro ensayo separa las respuestas anteriores.

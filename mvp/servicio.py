@@ -5,6 +5,7 @@ from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
 import controller
 import gateway
+import gemelos
 import memoria
 import promesas
 import motor as m
@@ -57,17 +58,34 @@ def modificar(s,b):
         requiere(personas in [6,8,12],'Dotación admitida de 6, 8 o 12 personas.')
         requiere(personas!=s['personas'],'La propuesta ya está activa.')
         antes=m.calcular(s)
-        s.update(personas=int(personas),checks={})
+        s.update(personas=int(personas),checks={},reportes={})
         return f'Dotación de {personas} personas',s,dict(impacto=m.delta(antes,m.calcular(s)))
     if accion=='vencer':
         requiere(s['reloj']=='inicio','La oferta ya venció.',409)
-        s.update(reloj='vencida',checks={})
+        s.update(reloj='vencida',checks={},reportes={})
         return 'Oferta vencida',s,{}
+    if accion=='responder_gemelo':
+        codigo, respuesta = b.get("gemelo"), b.get("respuesta")
+        requiere(isinstance(codigo,str) and codigo in gemelos.ROLES, "Gemelo desconocido.")
+        nombre, clave, _ = gemelos.ROLES[codigo]
+        requiere(b.get("clave")==clave and b.get("partida")=="P165", "Condición fuera del rol.",403)
+        requiere(s["reloj"]=="inicio" and m.calcular(s)["dias"]>0, "Refuerzo inactivo.",409)
+        requiere(isinstance(respuesta,str) and respuesta in gemelos.ESTADOS,"Respuesta desconocida.")
+        referencia=promesas.texto(b,"referencia")
+        if respuesta=="si":
+            s["checks"][clave]="Confirmación simulada"
+        else:
+            s["checks"].pop(clave,None)
+        reporte=dict(rol=codigo,clave=clave,respuesta=respuesta,partida="P165",version=b["version"]+1)
+        s.setdefault("reportes",{})[codigo]=reporte
+        return nombre+" · "+gemelos.ESTADOS[respuesta],s,dict(gemelo=reporte,referencia=referencia)
     if accion=='validar':
         k=b.get('clave')
         requiere(k in list(CHECKS),'Condición desconocida.')
         requiere(s['reloj']=='inicio','Oferta vencida.',409)
         requiere(type(b.get('valor'))==bool,'Indica el estado de la condición.')
+        requiere(not any(r["clave"]==k for r in s.get("reportes",{}).values()),
+                 "Actualiza esta respuesta en Gemelos.",409)
         si=b['valor']
         if si:s['checks'][k]='Confirmación simulada'
         else:s['checks'].pop(k,None)
@@ -90,7 +108,7 @@ def guardar(url,b):
     with LOCK,closing(sqlite3.connect(DB)) as con,con:
         con.execute('BEGIN IMMEDIATE')
         v,s=ultimo(con)
-        requiere(b.get('version')==v,'La versión cambió. Recarga y comprueba el cierre.',409)
+        requiere(type(b.get('version')) is int and b.get('version')==v,'La versión cambió. Recarga y comprueba el cierre.',409)
         if url in ['/api/previsualizar','/api/aplicar']:
             requiere(s['decision'] is None,'Decisión cerrada. Inicia otro ensayo.',409)
         if url=='/api/previsualizar':
@@ -132,6 +150,12 @@ def responder(method,target,body=b''):
                 except controller.Conflicto:
                     raise Falla(409,'El cierre cambió. Repite la consulta con la versión vigente.')
             return jsonresp(guardar(path,b))
+        if path=='/api/gemelos':
+            params=parse_qs(url.query,keep_blank_values=True)
+            with closing(sqlite3.connect(DB)) as con:
+                con.execute("BEGIN")
+                return jsonresp(gemelos.proyectar(panel(con), memoria.consultar(con),
+                    params.get("partida",["P165"])[0],params.get("rol",[None])[0]))
         if path=='/api/proveedores':
             return jsonresp(dict(proveedores=gateway.opciones()))
         if path=='/api/promesas/ejemplos':

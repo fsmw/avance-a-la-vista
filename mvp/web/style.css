@@ -26,3 +26,10 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 .consulta .sugerencia{text-align:left;width:100%}
 .consulta #respuesta p{white-space:pre-line;line-height:1.65}
 .consulta .between{flex-wrap:wrap;overflow-wrap:anywhere}
+.filtros-rol{flex-wrap:wrap;gap:12px}
+.filtros-rol label,.filtros-rol select{min-width:0;max-width:100%}
+.gemelo form label{display:block;margin-top:12px;font-size:14px}
+.gemelo form select,.gemelo form input{display:block;width:100%;margin-top:6px}
+#fichas:has(>.gemelo:only-child){grid-template-columns:minmax(0,1fr)}
+#fichas .row{flex-wrap:wrap}
+@media(max-width:1150px){nav{gap:14px;flex-wrap:wrap}}

@@ -18,6 +18,15 @@ def observacion(version, ensayo, fecha, tipo, resumen):
     entidades = [dict(name=evento, type="EVENTO", description=tipo)]
     enlaces = []
     partidas = set(r["criticas"] + r["partidas"])
+    if "gemelo" in r:
+        reporte = r["gemelo"]
+        partidas.add(reporte["partida"])
+        nombre = "ROL_" + reporte["rol"].upper()
+        entidades.append(dict(name=nombre, type="ROL", description="Gemelo de " + reporte["rol"]))
+        enlaces.extend([dict(source=nombre, target=evento, relationship_type="RESPONDE_EN",
+                             description=tipo),
+                        dict(source=evento, target=reporte["partida"], relationship_type="VERIFICA",
+                             description=reporte["clave"])])
     if "promesa" in r:
         p = r["promesa"]
         partidas.add(p["partida"])
