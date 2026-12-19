@@ -1,0 +1,82 @@
+# Integración v0.2 para Francisco y Fernando
+
+## Acuerdo de entrega
+
+Esta entrega incluye un frontend funcional de respaldo y una API de integración independiente. Las rutas `/api/` son nuevas. Eviten mezclar respuestas 0.1 de P165 con el estado 0.2. Usar una instancia y un solo proceso por demo. Cada confirmación produce una versión nueva del ensayo compartido.
+
+## Servir con FastAPI
+
+Con Python 3.10 o superior, en un entorno virtual del proyecto, ejecutar en la carpeta del paquete
+
+```bash
+python3 -m pip install -r requisitos-opcionales.txt
+python3 -m uvicorn app:app --host 127.0.0.1 --port 8765
+```
+
+El mismo servidor entrega la interfaz incluida en `/` y OpenAPI en `/openapi.json` con documentación en `/docs`. Los cuerpos dinámicos se declaran como objetos genéricos. Usar los ejemplos siguientes para los campos concretos. La interfaz de documentación de FastAPI puede necesitar internet. La aplicación de control funciona localmente. El origen de desarrollo autorizado para Vite es `http://localhost:5173` o `http://127.0.0.1:5173`. En modo estándar, el servidor de `iniciar.py` trabaja en el mismo origen y admite un proxy de desarrollo que cambie el origen y Host a los del backend. Para Vite es más simple la opción FastAPI.
+
+## Un adaptador para la pantalla completa
+
+1. Leer `GET /api/estado`. Conservar el objeto completo. `calculo.partidas` tiene todas las fichas, `calculo.curva` las series y `calculo.escenarios` las tres opciones. `calculo.id` es la opción activa y `calculo.optima` la de menor costo disponible. `estado` contiene dotación, decisión, reloj y verificaciones. `version` identifica el último cambio. Las unidades son CLP enteros, los márgenes son porcentajes y las fechas son ISO. `null` en una serie es un punto sin observación.
+2. Para editar, descargar `GET /api/plantilla?partida=P019&formato=xlsx` o cambiar P019 por `todas` y el formato por `csv`. Los ejemplos se sirven en `/ejemplos/` seguido del nombre del archivo.
+3. Llamar `POST /api/previsualizar` con la versión y uno a cinco archivos, cada uno con `nombre` y `base64` puro sin prefijo de MIME. Recibir `leidas`, `filas` con cambios por campo, `avisos`, `errores`, `impacto` y, si hay cambios válidos, `token`. Un lote inválido puede devolver HTTP 200 con errores por fila. Habilitar Confirmar únicamente si hay token y ningún error. No persistir la vista previa en la interfaz como si fuera el cierre.
+4. `POST /api/aplicar` recibe `version` y `token`. El token dura 15 minutos en memoria de un proceso y se invalida con cualquier escritura. Reemplazar todo el estado visible con la respuesta. Evitar envíos simultáneos. En `historial` están disponibles los últimos 30 eventos.
+5. Usar `POST /api/accion` para cada operación de la tabla. La respuesta es el panel completo. `GET /api/tension` evalúa 8,5 h/m² sin mutar el ensayo y devuelve su versión. Las cifras de negocio las calcula Python.
+
+## Ejemplo mínimo para Vite
+
+```js
+const base = 'http://127.0.0.1:8765/api/'
+async function llamar(ruta, datos) {
+  const r = await fetch(base + ruta, datos ? {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(datos)
+  } : {})
+  if (!r.ok) throw new Error(r.status + ' ' + await r.text())
+  return r.json()
+}
+function codificar(file) {
+  return new Promise((resolve,reject) => {
+    const rd = new FileReader()
+    rd.onload = () => resolve({
+      nombre: file.name,
+      base64: String(rd.result).split(',')[1]
+    })
+    rd.onerror = reject
+    rd.readAsDataURL(file)
+  })
+}
+let panel = await llamar('estado')
+async function validar(fileList) {
+  const archivos = await Promise.all(Array.from(fileList, codificar))
+  return llamar('previsualizar', {version: panel.version, archivos})
+}
+async function confirmar(preview) {
+  if (!preview.token || preview.errores.length) return
+  panel = await llamar('aplicar', {version: preview.version, token: preview.token})
+  return panel
+}
+async function operar(accion, extra = {}) {
+  panel = await llamar('accion', {version: panel.version, accion, ...extra})
+  return panel
+}
+```
+
+## Acciones
+
+| accion | Campos adicionales |
+| --- | --- |
+| dotacion | `{"personas":12}`. Valores 6, 8 o 12. |
+| validar | `{"clave":"personal","valor":true}`. Las claves son personal, material, fabrica, facultad. |
+| aprobar | `{"rol":"jefatura","motivo":"Confirmamos oferta y dotación"}`. Debe haber cuatro condiciones, P165 abierta, oferta vigente y opción de menor costo disponible. |
+| rechazar | Rol jefatura y motivo de 5 a 300 caracteres. No asigna tarea. |
+| vencer | Sin campos extra. El reinicio restaura la oferta. |
+| sin_acta | Solo después de aprobar. |
+| reiniciar | `{"confirmar":"NUEVO_ENSAYO"}`. Solicitar confirmación al operador. |
+
+Para un 403 revisar el rol simulado. Para un 409 volver a leer el panel y pedir una nueva acción explícita. Nunca reenviar automáticamente. Los 422 indican datos inválidos. Enviar JSON de tamaño acotado. Si el archivo es grande, comprobar el tamaño antes de convertirlo. El lote de prueba no debe superar 4 MB.
+
+## Prueba de integración
+
+Francisco abre un ensayo temporal, Patricio propone una cifra oculta de P019 y Fernando valida el valor en la API. La pantalla debe mostrar exactamente el mismo resultado antes y después de confirmar. Recargar y verificar la versión aplicada. Intentar confirmar de nuevo la vista anterior debe devolver 409. Tras el reinicio, comprobar $43.926.426 y 4 de septiembre. Si falla la conexión desde la rama de Francisco, usar la interfaz incluida con el mismo motor. No depender del resto del equipo para ejecutar la demostración.

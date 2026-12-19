@@ -1,0 +1,140 @@
+"""API de la demo. Control de versión, vista previa sin escritura y registro de ensayos."""
+from pathlib import Path
+import os,sqlite3,json,secrets,time,threading,mimetypes
+from contextlib import closing
+from urllib.parse import parse_qs,urlsplit
+import motor as m
+import ingesta as g
+
+ROOT=Path(__file__).resolve().parent
+DB=os.environ.get('OBRA_DB',str(ROOT/'ensayos.sqlite3'))
+LOCK=threading.RLock()
+PREV={}
+MAX=6_000_000
+CHECKS={'personal':'Dotación y frentes','material':'Reposición de placa','fabrica':'Fabricación y oferta','facultad':'Presupuesto y atribuciones'}
+class Falla(Exception):
+    def __init__(self,status,texto):
+        self.status=status
+        super().__init__(texto)
+def requiere(cond,texto,codigo=422):
+    if not cond:raise Falla(codigo,texto)
+
+def preparar():
+    with closing(sqlite3.connect(DB)) as con,con:
+        con.execute('CREATE TABLE IF NOT EXISTS eventos(version INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT DEFAULT CURRENT_TIMESTAMP, tipo TEXT, estado TEXT, detalle TEXT)')
+        if not con.execute('SELECT 1 FROM eventos LIMIT 1').fetchone():
+            anotar(con,'Cierre original',m.inicial(),{})
+def anotar(con,tipo,state,detalle):
+    con.execute('INSERT INTO eventos(tipo,estado,detalle) VALUES(?,?,?)',(tipo,json.dumps(state),json.dumps(detalle)))
+def ultimo(con):
+    v,s=con.execute('SELECT version,estado FROM eventos ORDER BY version DESC LIMIT 1').fetchone()
+    return v,json.loads(s)
+def panel(con):
+    v,s=ultimo(con)
+    hist=[dict(version=a,fecha=b,tipo=c,detalle=json.loads(d)) for a,b,c,d in con.execute('SELECT version,fecha,tipo,detalle FROM eventos ORDER BY version DESC LIMIT 30')]
+    return dict(version=v,estado=s,calculo=m.calcular(s),historial=hist,condiciones=CHECKS)
+def modificar(s,b):
+    accion=b.get('accion')
+    if accion=='reiniciar':
+        requiere(b.get('confirmar')=='NUEVO_ENSAYO','Confirma el nuevo ensayo.')
+        return 'Nuevo ensayo',dict(m.inicial(),ronda=s['ronda']+1),{}
+    if accion=='sin_acta':
+        requiere(s['decision'] and s['decision']['resultado']=='aprobar' and s['reloj']=='inicio','Se necesita una tarea aprobada y pendiente.',409)
+        s['reloj']='sin_acta'
+        return 'Alerta · falta acta del 18 abr',s,s['decision']
+    requiere(s['decision'] is None,'Decisión cerrada. Inicia otro ensayo.',409)
+    if accion=='dotacion':
+        personas=b.get('personas')
+        requiere(personas in [6,8,12],'Dotación admitida de 6, 8 o 12 personas.')
+        requiere(personas!=s['personas'],'La propuesta ya está activa.')
+        antes=m.calcular(s)
+        s.update(personas=int(personas),checks={})
+        return f'Dotación de {personas} personas',s,dict(impacto=m.delta(antes,m.calcular(s)))
+    if accion=='vencer':
+        requiere(s['reloj']=='inicio','La oferta ya venció.',409)
+        s.update(reloj='vencida',checks={})
+        return 'Oferta vencida',s,{}
+    if accion=='validar':
+        k=b.get('clave')
+        requiere(k in list(CHECKS),'Condición desconocida.')
+        requiere(s['reloj']=='inicio','Oferta vencida.',409)
+        requiere(type(b.get('valor'))==bool,'Indica el estado de la condición.')
+        si=b['valor']
+        if si:s['checks'][k]='Confirmación simulada'
+        else:s['checks'].pop(k,None)
+        return ('Confirma · ' if si else 'Retira · ')+CHECKS[k],s,{}
+    if accion in ['aprobar','rechazar']:
+        requiere(b.get('rol')=='jefatura','Solo jefatura puede decidir en esta simulación.',403)
+        motivo=b.get('motivo')
+        requiere(isinstance(motivo,str) and 5<=len(motivo.strip())<=300,'Escribe un motivo de 5 a 300 caracteres.')
+        c=m.calcular(s)
+        decision=dict(resultado=accion,motivo=motivo.strip(),escenario=c['id'],rol='Jefatura')
+        if accion=='aprobar':
+            requiere(s['reloj']=='inicio' and len(s['checks'])==4,'Comprueba los cuatro respaldos y la vigencia.',409)
+            requiere(c['optima']==c['id'] and c['dias']>0,'Selecciona la alternativa de menor costo disponible con P165 abierta.',409)
+            decision.update(responsable='ADM-01',meta=c['meta'],revision='2030-04-18T15:00')
+        s['decision']=decision
+        return ('Aprobación' if accion=='aprobar' else 'Rechazo')+' · '+c['id'],s,decision
+    raise Falla(422,'Acción desconocida.')
+
+def guardar(url,b):
+    with LOCK,closing(sqlite3.connect(DB)) as con,con:
+        con.execute('BEGIN IMMEDIATE')
+        v,s=ultimo(con)
+        requiere(b.get('version')==v,'La versión cambió. Recarga y comprueba el cierre.',409)
+        if url in ['/api/previsualizar','/api/aplicar']:
+            requiere(s['decision'] is None,'Decisión cerrada. Inicia otro ensayo.',409)
+        if url=='/api/previsualizar':
+            res,candidata=g.previsualizar(s,b.get('archivos'))
+            if candidata:
+                if len(PREV)>=12:PREV.pop(next(iter(PREV)))
+                token=secrets.token_urlsafe(20)
+                PREV[token]=(time.monotonic(),v,candidata,{**res})
+                res['token']=token
+            return {**res,'version':v}
+        if url=='/api/aplicar':
+            x=PREV.get(str(b.get('token')))
+            requiere(x and time.monotonic()-x[0]<900 and x[1]==v,'Previsualización vencida. Vuelve a validar.',409)
+            _,_,s,det=x
+            anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,det)
+        elif url=='/api/accion':
+            nombre,s,det=modificar(s,b)
+            anotar(con,nombre,s,det)
+        else:raise Falla(404,'Ruta desconocida.')
+        PREV.clear()
+        return panel(con)
+
+def responder(method,target,body=b''):
+    def jsonresp(obj,status=200):
+        return status,'application/json; charset=utf-8',json.dumps(obj,ensure_ascii=False).encode(),None
+    def archivo(data,name,descarga=True):
+        return 200,mimetypes.guess_type(name)[0] or 'application/octet-stream',data,name if descarga else None
+    try:
+        url=urlsplit(target);path=url.path
+        if method=='POST':
+            requiere(len(body)<=MAX,'Lote demasiado grande. Usa hasta 4 MB en total.',413)
+            b=json.loads(body)
+            requiere(isinstance(b,dict),'Se espera un objeto JSON.')
+            return jsonresp(guardar(path,b))
+        if path=='/api/estado':
+            with closing(sqlite3.connect(DB)) as con:
+                con.execute('BEGIN')
+                return jsonresp(panel(con))
+        if path=='/api/plantilla':
+            params=parse_qs(url.query)
+            p=params.get('partida',['todas'])[0];ext=params.get('formato',['xlsx'])[0]
+            requiere(ext in ['csv','xlsx'] and (p in m.base or p=='todas'),'Partida o formato desconocido.')
+            with closing(sqlite3.connect(DB)) as con:v,s=ultimo(con)
+            return archivo(g.plantilla(s,p,ext),f'Cierre_{p}_v{v}.{ext}')
+        if path=='/api/tension':
+            with closing(sqlite3.connect(DB)) as con:v,s=ultimo(con)
+            s.update(horas=8.5,checks={})
+            return jsonresp(dict(version=v,horas=8.5,escenarios=m.calcular(s)['escenarios']))
+        if path=='/':path='/index.html'
+        for folder,prefix in [('web','/'),('ejemplos','/ejemplos/')]:
+            if path.startswith(prefix):
+                name=path[len(prefix):]
+                if name and name in os.listdir(ROOT/folder) and (ROOT/folder/name).is_file():
+                    return archivo((ROOT/folder/name).read_bytes(),name,folder=='ejemplos')
+        raise Falla(404,'No existe esta ruta.')
+    except (Falla,ValueError,TypeError) as ex:return jsonresp({'error':str(ex)[:300]},getattr(ex,'status',422))
