@@ -3,6 +3,7 @@ from pathlib import Path
 import os,sqlite3,json,secrets,time,threading,mimetypes
 from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
+from instalacion import raiz
 import archivo as archivo_doc
 import controller
 import documentos
@@ -306,8 +307,9 @@ def responder(method,target,body=b''):
         for folder,prefix in [('web','/'),('ejemplos','/ejemplos/')]:
             if path.startswith(prefix):
                 name=path[len(prefix):]
-                if name and name in os.listdir(ROOT/folder) and (ROOT/folder/name).is_file():
-                    return archivo((ROOT/folder/name).read_bytes(),name,folder=='ejemplos')
+                carpeta=(ROOT if folder=="web" else raiz())/folder
+                if name and name in os.listdir(carpeta) and (carpeta/name).is_file():
+                    return archivo((carpeta/name).read_bytes(),name,folder=='ejemplos')
         raise Falla(404,'No existe esta ruta.')
     except (Falla,ValueError,TypeError) as ex:return jsonresp({'error':str(ex)[:300]},getattr(ex,'status',422))
 

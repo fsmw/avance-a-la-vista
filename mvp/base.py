@@ -7,7 +7,9 @@ from math import ceil
 from graphlib import TopologicalSorter
 
 
-BASE = Path(__file__).resolve().parent / "datos"
+from instalacion import raiz
+
+BASE = raiz() / "datos"
 DIA = timedelta(days=1)
 
 fecha = date.fromisoformat

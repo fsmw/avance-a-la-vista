@@ -1,4 +1,5 @@
 """Pruebas reproducibles. No utilizan la base de datos de la presentación."""
+import prueba_demo  # Requiere las tablas de integración.
 import unittest,tempfile,json,base64
 from pathlib import Path
 import motor as m, servicio as api,ingesta as g
@@ -7,7 +8,7 @@ from io import BytesIO
 from zipfile import ZipFile,ZIP_DEFLATED
 
 def file(name,datos=None):
-    if datos is None: datos=(api.ROOT/'ejemplos'/name).read_bytes()
+    if datos is None: datos=(api.raiz()/'ejemplos'/name).read_bytes()
     return {'nombre':name,'base64':base64.b64encode(datos).decode()}
 class Pruebas(unittest.TestCase):
     def setUp(self):

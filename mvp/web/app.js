@@ -13,7 +13,7 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={chat:'Chat',archivo:'Archivo',resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+pages={chat:'Chat',obra:'Obra',archivo:'Archivo',resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
 let data,c,s,tab=paginaActual(),sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
@@ -56,7 +56,8 @@ function render(){
  if(tab!==paginaActual())history.replaceState(null,'','#'+tab);
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
- $('#content').innerHTML=({resumen,chat,archivo,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
+ $('#content').innerHTML=({resumen,chat,obra,archivo,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
+ if(tab==='obra')prepararObra()
  if(tab==='chat')prepararChat()
  if(tab==='archivo')leerArchivo($('#documentos'))
  if(tab==='controller'){prepararController();prepararCaso();prepararAutonomia()}
@@ -296,6 +297,7 @@ document.addEventListener('change',ev=>{
 });
 for(const e of ['dragover','drop'])document.addEventListener(e,ev=>ev.preventDefault());
 correr(()=>cargar());
+if(tab!=='obra')fichaAPI().then(nombreFicha).catch(e=>aviso(e.message,true));
 function formulario(r){
  const field=(k,n,v)=>`<label>${n}<input type="text" inputmode="numeric" name="${k}" placeholder="${v}"></label>`;
  return `<details class="ajuste" open><summary>Simular en pantalla</summary><small>Indica los nuevos totales. Deja en blanco lo que mantienes.</small>
@@ -623,4 +625,43 @@ async function prepararAutonomia(){
  flash.disabled=local.disabled;
  seguir.disabled=false;
  if(seguir.checked && ultimaRevision?.version!==version)ejecutar('deepseek');
+}
+
+function obra(){
+ return title('Configurar obra',tag('Línea base · '+esc(c.obra)))+`<div class="cols editorObra">
+ <div class="stack"><section class="card" id="ficha">Abriendo la ficha…</section>
+ <section class="card"><h2>Base de cálculo</h2>
+ ${row('Corte',esc(c.corte))}${row('Término contractual',esc(c.objetivo))}
+ ${row('Presupuesto con gastos generales',money(c.presupuesto))}
+ ${row('Venta neta',money(c.venta))}
+ <small>La línea base se conserva para comparar ensayos. El nombre de la ficha se usa solo en pantalla.</small></section></div>
+ <div class="stack"><div id="editarCierre">${editorCierre()}</div><section class="card"><h2>Actualizar varias partidas</h2>
+ <p>Descarga la plantilla del cierre actual y revisa las diferencias en Importar.</p>
+ <div class="actions sp">${links('todas')} ${btn('importar','Importar cambios','small')}</div></section></div></div>`;
+}
+function editorCierre(){
+ const r=c.partidas.find(p=>p.id===sel);
+ return `<section class="card"><div class="between"><h2>Editar el cierre</h2>${tag(c.partidas.length+' partidas')}</div>
+ <p class="muted">Revisa el impacto en costo y plazo antes de aplicar los cambios al ensayo.</p>
+ <label class="sp">Partida<select id="partidaObra">${c.partidas.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.id)} · ${esc(p.nombre)}</option>`).join('')}</select></label>
+ ${row('Avance aceptado',num(r.avance)+' / '+num(r.total)+' '+esc(r.unidad))}
+ ${row('Costo real',money(r.ac))}${row('Costo pendiente',money(r.etc))}
+ ${row('Duración restante',r.duracion+' días')}
+ ${s.decision?'<p class="notice warn">Decisión cerrada. Inicia otro ensayo para editar.</p>':formulario(r)}
+ </section>`;
+}
+function nombreFicha(f){$('#nombreObra').textContent=f.nombre}
+async function prepararObra(){
+ const contenedor=$('#ficha');
+ $('#editarCierre').onchange=ev=>{
+  if(ev.target.id!=='partidaObra')return;
+  if([...document.querySelectorAll('.ajuste input')].some(x=>x.value)&&!confirm('¿Descartar los cambios de esta partida?')){ev.target.value=sel;return}
+  sel=ev.target.value;
+  $('#editarCierre').innerHTML=editorCierre();
+  $('#partidaObra').focus();
+ };
+ try{
+  const f=await fichaAPI();
+  if(contenedor.isConnected){nombreFicha(f);editarFicha(contenedor,f,nombreFicha)}
+ }catch(e){contenedor.textContent=e.message}
 }

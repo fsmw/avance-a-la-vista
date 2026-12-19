@@ -2,7 +2,7 @@
 from fastapi import FastAPI,Response,Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from servicio import preparar,responder,MAX,transmitir
+from instalacion import preparar,responder,MAX,transmitir
 app=FastAPI(title='OdinIA · DEMO-01',version='0.2.0')
 app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:5173','http://127.0.0.1:5173'],allow_methods=['POST','GET'],allow_headers=['Content-Type'])
 preparar()
@@ -48,6 +48,8 @@ def extraer(datos:dict):
 @app.post('/api/previsualizar')
 @app.post('/api/aplicar')
 @app.post('/api/accion')
+@app.post('/api/instalacion')
+@app.post('/api/ficha')
 async def actualizar(request:Request,datos:dict):
     return send('POST',request.url.path,await request.body())
 @app.get('/{ruta:path}',include_in_schema=False)

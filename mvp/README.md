@@ -4,21 +4,27 @@ El dueño puede comprobar cuánto cambia la utilidad si se rectifican el avance,
 
 ## Abrir en el notebook del equipo
 
-1. Desde el ZIP privado `Cerebro_Obra_MVP.zip`, copiar solo `Cerebro_Obra/datos/` y `Cerebro_Obra/ejemplos/` dentro de `mvp/`. Ambas carpetas quedan fuera de Git. Se requiere Python 3.10 o posterior con SQLite y un navegador moderno.
-2. Desde la carpeta que contiene `iniciar.py`, ejecutar `python3 iniciar.py` en Linux o macOS. En Windows usar `py -3 iniciar.py` o abrir `iniciar.bat`.
-3. Abrir http://127.0.0.1:8765/ si el navegador no se abre. Mantener la terminal abierta. Con otro proceso en ese puerto usar `python3 iniciar.py --puerto 8766`.
+1. Usa Python 3.10 o posterior con SQLite y un navegador moderno. En `mvp/` ejecuta `python3 iniciar.py` en Linux o macOS. En Windows usa `py -3 iniciar.py` o abre `iniciar.bat`.
+2. Abre http://127.0.0.1:8765/ si el navegador no se abre. Mantén la terminal abierta. Si el puerto está ocupado usa `python3 iniciar.py --puerto 8766`.
+3. En el primer inicio guarda la ficha y selecciona el ZIP privado original `Cerebro_Obra_MVP.zip` (máximo 4 MB). Pulsa **Validar y activar obra**. La aplicación comprueba las 22 tablas y los siete ejemplos, ignora el resto del ZIP e instala en `.local/demo-02/`. También reconoce instalaciones manuales completas en `mvp/datos/` y `mvp/ejemplos/`. Si ya hay datos activos, entra directamente a la aplicación.
 4. Verificar que aparece la versión inicial con 8 personas, entrega el 4 de septiembre y $43.926.426 de utilidad. Si hay un ensayo anterior, pulsar **Nuevo ensayo**. Para salir, Ctrl+C en la terminal.
 
 La modalidad local funciona sin internet, sin pip y sin claves. Las tipografías están incluidas. Los datos y ejemplos proceden del ZIP privado. No abrir el HTML con doble clic. El navegador necesita la API local. Usar únicamente información sintética. No exponer este servidor a internet ni cargar documentos confidenciales.
 
+## Configurar y editar en pantalla
+
+- La ficha permite editar nombre, ubicación y responsable incluso antes de instalar el ZIP. Se guarda en SQLite con revisión propia. Los cambios de nombre se muestran en la cabecera y conservan el identificador de la demo y sus referencias en GRAIL.
+- Abre [Configurar obra](http://127.0.0.1:8765/#obra), elige una partida, ajusta los campos disponibles y pulsa **Calcular impacto**. Revisa las diferencias antes de aplicar. El cierre mantiene su control de versiones. Un nuevo ensayo restaura la línea base y conserva la ficha.
+- El paquete original sigue siendo necesario para los cálculos de DEMO-01. La fecha de corte, el presupuesto contractual y el catálogo de 200 partidas están ligados a la red de dependencias. Esta versión admite correcciones de cierre y mantiene la línea base de referencia.
+
 ## Verificar la instalación
 
-Desde `mvp/`, ejecuta `python3 -m unittest -v test_mvp`. Las 11 pruebas usan bases temporales. Con el servidor activo, comprueba en `/api/estado` que el escenario A1 tiene ocho personas, entrega el 2030-09-04 y utilidad de 43.926.426 CLP en un ensayo nuevo.
+Desde `mvp/` ejecuta `python3 -m unittest -v`. Sin el paquete se prueban el arranque, la ficha y el instalador y se omiten explícitamente los módulos que necesitan la demo. Con las tablas instaladas puedes ejecutar también `python3 -m unittest -v test_mvp`. Las 11 pruebas usan bases temporales. Con el servidor activo, comprueba en `/api/estado` que el escenario A1 tiene ocho personas, entrega el 2030-09-04 y utilidad de 43.926.426 CLP en un ensayo nuevo.
 
 ## Ensayo técnico en tres minutos
 
 - **0–30 s.** Abrir Resumen. Mostrar el corte, el 4 de septiembre y el costo de extensión. En Decisión comparar 8 con 12. Volver a 8. El beneficio de 12 depende del cuello de botella.
-- **30–80 s.** Importar en conjunto los archivos 01, 02 y 03 de `ejemplos/`. Leer el cambio previo, confirmar y revisar la bitácora. El avance gana $397.836 de valor presupuestado. El costo directo final sube $1.200.000. Tres días adicionales de obra suman $1.350.000. La utilidad queda en $41.376.426 y la fecha en 7 de septiembre.
+- **30–80 s.** Importar en conjunto los archivos 01, 02 y 03 que puedes descargar en **Importar**. Leer el cambio previo, confirmar y revisar la bitácora. El avance gana $397.836 de valor presupuestado. El costo directo final sube $1.200.000. Tres días adicionales de obra suman $1.350.000. La utilidad queda en $41.376.426 y la fecha en 7 de septiembre.
 - **80–120 s.** Pulsar Nuevo ensayo. Importar 04, confirmar y abrir Decisión. P040 determina la fecha. Las tres dotaciones de P165 entregan el 16 de septiembre. El refuerzo de 8 cuesta $920.000 más que mantener 6 y ya no recupera días. Preguntar qué frente se debe destrabar.
 - **120–180 s.** Nuevo ensayo. Invitar al jurado a elegir una partida en ejecución. Descargar su plantilla, editar el costo pendiente y subirla, o ingresar el nuevo valor en su ficha. Predecir el efecto antes de calcular. Si suman $500.000 solo al costo pendiente, la utilidad baja $500.000 y el plazo se mantiene. Probar 99 si interesa el control de errores.
 
