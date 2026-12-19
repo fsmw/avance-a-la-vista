@@ -18,6 +18,21 @@ def observacion(version, ensayo, fecha, tipo, resumen):
     entidades = [dict(name=evento, type="EVENTO", description=tipo)]
     enlaces = []
     partidas = set(r["criticas"] + r["partidas"])
+    if "documento" in r:
+        doc = r["documento"]
+        nombre = f"DOCUMENTO_V{version}"
+        entidades.append(dict(name=nombre, type="DOCUMENTO", description=doc["tipo"]+" "+doc["corte"]))
+        enlaces.append(dict(source=nombre, target=evento, relationship_type="ARCHIVADO_EN",
+                            description=doc["corte"]))
+        for partida in sorted({h["partida"] for h in doc["hechos"]}):
+            partidas.add(partida)
+            enlaces.append(dict(source=nombre, target=partida, relationship_type="DOCUMENTA",
+                                description=doc["corte"]))
+        for previo in sorted({x["anterior"] for x in doc["contrastes"]}):
+            otro = f"DOCUMENTO_V{previo}"
+            entidades.append(dict(name=otro, type="DOCUMENTO", description="Antecedente "+doc["corte"]))
+            enlaces.append(dict(source=nombre, target=otro, relationship_type="DISCREPA_CON",
+                                description="Valores distintos al mismo corte. Requiere revisión."))
     if "investigacion" in r:
         ciclo = f"INVESTIGACION_H05_{ensayo}"
         entidades.append(dict(name=ciclo, type="INVESTIGACION", description="Seguimiento del hito H05"))

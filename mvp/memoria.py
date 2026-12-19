@@ -2,6 +2,7 @@
 import json
 import uuid
 
+import archivo
 import motor
 
 
@@ -28,6 +29,8 @@ def encolar(con, version, estado, detalle):
                    entrega=calculo["entrega"], utilidad=calculo["utilidad"],
                    criticas=calculo["criticas"], personas=estado["personas"],
                    partidas=sorted({f["id"] for f in detalle.get("filas", [])}))
+    if "documento" in detalle:
+        resumen["documento"] = detalle["documento"]
     if "investigacion" in detalle:
         caso = detalle["investigacion"]
         resumen["investigacion"] = dict(fase=caso["fase"], partida=caso["partida"],
@@ -55,6 +58,9 @@ def consultar(con):
     respuesta = dict(version=version, ensayo=ensayo, pendientes=pendientes, antecedentes=[])
     if pendientes:
         return respuesta
+    docs = archivo.listar(con, ensayo)
+    if docs:
+        respuesta["documentos"] = docs
     filas = con.execute("""SELECT version,tipo,resumen,observacion,categoria
         FROM memoria JOIN eventos USING(version) WHERE ensayo=?
         ORDER BY version DESC LIMIT 30""", (ensayo,))

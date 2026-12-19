@@ -241,3 +241,22 @@ Usa únicamente datos sintéticos. El servidor conserva temporalmente hasta doce
 ### Prueba de demostración
 
 Adjunta `ejemplos/04_ruta.xlsx` a un ensayo nuevo. Pregunta «¿Cómo afecta la planilla a H05 y a la utilidad? ¿Qué debe revisar Dirección?». Compara el cierre del 4 de septiembre con la propuesta del 16. Deberías observar doce días adicionales y una variación de −$5.400.000. Quita la planilla para conservar el cierre.
+
+## Memoria documental y contradicciones
+
+En [Chat](http://127.0.0.1:8765/#chat) adjunta un acta, revisa la fecha de referencia y los datos detectados y pulsa **Archivar evidencia**. Este paso conserva el nombre y el texto extraído en SQLite. No requiere enviar el texto a Flash. Se crea una versión del ensayo sin cambiar los cálculos, las confirmaciones ni la decisión. Una planilla se archiva al confirmar su aplicación. Se conservan las medidas modificadas, la fila y la referencia de respaldo. No se conserva el binario de los adjuntos. Los documentos anteriores a esta función no se importan retroactivamente.
+
+En [Archivo](http://127.0.0.1:8765/#archivo) se muestran los documentos del ensayo, el estado de sincronización y las diferencias entre fuentes. El archivo permanece en el servidor aunque se borre el chat. Un nuevo ensayo conserva el anterior por separado. Usa solo datos sintéticos.
+
+### Reproducir dos discrepancias
+
+1. Inicia el servidor con `--grail` y utiliza un ensayo de prueba. Archiva [acta-1.txt](demo-documental/acta-1.txt) con fecha 2030-04-15.
+2. Adjunta [acta-2.txt](demo-documental/acta-2.txt) con la misma fecha. Comprueba la advertencia antes de archivar. Confirma y abre Archivo.
+3. Revisa las dos fuentes de P165. Las dotaciones declaradas son ocho y doce personas. La reposición figura como confirmada en una fuente y sin confirmar en la otra. Recarga la página para comprobar la persistencia.
+4. Cuando la sincronización termine, pulsa **Investigar en el chat** y envía la pregunta sugerida. Flash puede consultar las referencias verificadas sin recibir los textos originales de nuevo. Jefatura debe determinar qué evidencia corresponde usar.
+
+### Alcance de la comparación
+
+El detector compara valores explícitos por ensayo, fecha, partida y campo. Usa una partida por línea, cifras enteras sin separadores y la unidad del contrato para avance. Se admiten expresiones como «P165 · Dotación confirmada 8 personas», «P165 · Reposición de placa pendiente», «P165 · Avance aceptado 234 m²», «P040 · Días restantes 100», «P138 · Costo real 1200000 CLP» y «P138 · Costo pendiente 900000 CLP». Las propuestas, preguntas, cantidades en palabras y frases ambiguas pueden quedar sin clasificar. Un cambio de fecha queda como antecedente separado. La discrepancia no determina por sí sola cuál documento es correcto.
+
+SQLite aporta el registro transaccional. El proyector escribe en GRAIL los valores estructurados y las relaciones `ARCHIVADO_EN`, `DOCUMENTA` y `DISCREPA_CON`, sin nombre de archivo ni texto libre. El chat consulta la copia local de observaciones verificadas por el proyector, con hasta doce hechos y ocho contrastes por partida. Si hay proyecciones pendientes, el archivo local sigue visible y el chat espera la verificación para usar la memoria.
