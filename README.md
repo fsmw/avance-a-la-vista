@@ -4,6 +4,10 @@ Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2
 
 [Probar el controller proactivo con los cuatro gemelos](mvp/README.md#investigación-de-h05).
 
+## Iniciar y configurar la obra
+
+Desde `mvp/` ejecuta `python3 iniciar.py` y abre [OdinIA local](http://127.0.0.1:8765/). En un clon limpio puedes editar la ficha sin datos. Para activar el cierre de DEMO-01 selecciona el ZIP original en la pantalla de inicio. En **Obra** podrás ajustar las partidas con vista previa. Consulta la [guía de instalación](mvp/README.md#abrir-en-el-notebook-del-equipo).
+
 ## Cómo contribuir
 
 **Cada cambio entra por una rama propia y un pull request (PR) hacia `main`. Fernando (@fsmw) revisa, aprueba e integra.** Esto incluye documentación y cambios de configuración.

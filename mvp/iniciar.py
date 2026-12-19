@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from servicio import preparar,responder,MAX,transmitir
+from instalacion import preparar,responder,MAX,transmitir
 class Local(BaseHTTPRequestHandler):
     def ejecutar(self):
         names=('localhost','127.0.0.1')
@@ -52,15 +52,17 @@ if __name__=='__main__':
     op=args.parse_args()
     if op.grail and not importlib.util.find_spec('grail'):
         args.error('Instala requisitos-grail.txt o inicia sin --grail para trabajar solo con SQLite.')
-    preparar()
     serv=ThreadingHTTPServer(('127.0.0.1',op.puerto),Local)
     url=f'http://127.0.0.1:{op.puerto}/'
     print('OdinIA | '+url+' | Ctrl+C para salir.',flush=True)
     if not op.sin_navegador:threading.Timer(.4,webbrowser.open,args=(url,)).start()
     proceso = None
-    try:
+    def abrir_grail():
+        global proceso
         if op.grail:
             proceso = subprocess.Popen([sys.executable, str(Path(__file__).with_name('proyector.py'))])
+    try:
+        preparar(abrir_grail)
         serv.serve_forever()
     except KeyboardInterrupt:pass
     finally:

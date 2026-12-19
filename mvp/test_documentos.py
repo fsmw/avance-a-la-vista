@@ -1,3 +1,4 @@
+import prueba_demo  # Requiere las tablas de integración.
 import json
 import unittest
 from io import BytesIO
