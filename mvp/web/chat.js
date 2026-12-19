@@ -1,10 +1,10 @@
 'use strict';
-const archivoChat='odinia.chat.v1';
+const archivoChat='odinia.demo.chat.'+document.body.dataset.usuario;
 let hilos=[],actual=null,espera=null;
-try{hilos=JSON.parse(localStorage.getItem(archivoChat)||'[]')}catch{}
+try{hilos=JSON.parse(sessionStorage.getItem(archivoChat)||'[]')}catch{}
 const herramientas={DOC:'Vista previa',C01:'Costos',P02:'Dirección',R04:'Terreno',B03:'Bodega',T06:'Administración',S05:'Simulador',GRAIL:'Memoria'};
 function guardarChat(){
- try{localStorage.setItem(archivoChat,JSON.stringify(hilos))}
+ try{sessionStorage.setItem(archivoChat,JSON.stringify(hilos))}
  catch{aviso('El historial solo está disponible en esta pestaña.',true)}
 }
 function burbuja(turno){
@@ -43,7 +43,7 @@ function chat(){
  <div class="atajosChat"><div class="over">Obra en curso</div>
  ${btn('archivo','Memoria documental')}${btn('resumen','Resumen del cierre')}${btn('controller','Investigación de H05')}${btn('gemelos','Gemelos digitales')}</div>
  <div class="over sp">Historial del ensayo</div>
- ${lista.map((h,i)=>`<button class="hilo ${h===actual?'elegido':''}" data-hilo="${i}">${esc(h.turnos[0]?.pregunta||'Consulta en curso')}</button>`).join('')||'<small>Las conversaciones se guardan en este navegador.</small>'}
+ ${lista.map((h,i)=>`<button class="hilo ${h===actual?'elegido':''}" data-hilo="${i}">${esc(h.turnos[0]?.pregunta||'Consulta en curso')}</button>`).join('')||'<small>Las conversaciones se guardan en esta pestaña.</small>'}
  </aside><section class="conversacion">
  <div class="between cabChat"><div><h2>OdinIA · Chat de obra</h2><small>DeepSeek Flash · DEMO-01 · v${data.version}</small></div>
  <div class="actions">${turnos.length?`<button id="exportarChat" class="small">Descargar JSON</button><button class="small" id="borrarChat">Eliminar</button>`:''}</div></div>
@@ -237,7 +237,7 @@ function prepararAdjunto(form,campo){
  <details><summary>Ver ejecución · ${a.llamadas.length} llamadas</summary>${a.llamadas.map((l,n)=>`<small>${n?'Priorización':'Extracción'} · ${esc(l.modelo)} · ${esc(l.tokens??'—')} tokens · ${esc(l.id??'—')}</small>`).join('')}</details>`:''}
  ${vistaHechos(a.propuesta,a.fragmentos)}
  <small>Archivar conserva el texto local y proyecta hechos en GRAIL. No modifica los cálculos.</small>
- <label><input type="checkbox" id="aceptarTexto"> Enviar el texto a Flash para esta operación. Las citas del chat se guardan en este navegador.</label>
+ <label><input type="checkbox" id="aceptarTexto"> Enviar el texto a Flash para esta operación. Las citas del chat se guardan en esta pestaña.</label>
  <button type="button" class="small" id="extraerDoc" disabled>Extraer e investigar con Flash</button>
  <span id="avanceDoc" role="status"></span>`:
  `<div>${a.leidas} ${a.leidas===1?"fila":"filas"} · ${a.filas.length} ${a.filas.length===1?"partida modificada":"partidas modificadas"} · Sin aplicar</div>

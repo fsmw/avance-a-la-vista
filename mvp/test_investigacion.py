@@ -1,4 +1,3 @@
-import prueba_demo  # Requiere las tablas de integración.
 import asyncio
 from contextlib import closing
 import importlib.util

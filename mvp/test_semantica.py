@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-import test_mvp  # Comprueba la disponibilidad de la demo antes de importar el motor.
+import test_mvp
 import gateway
 import semantica
 import servicio
