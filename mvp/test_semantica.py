@@ -2,10 +2,10 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+import test_mvp  # Comprueba la disponibilidad de la demo antes de importar el motor.
 import gateway
 import semantica
 import servicio
-import test_mvp
 
 PERSONAL = dict(ref="F1", partida="P165", campo="personal", valor=12)
 PLACA = dict(ref="F2", partida="P165", campo="placa", valor="sin confirmar")
