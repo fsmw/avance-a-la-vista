@@ -14,7 +14,7 @@ grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
 pages={resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
-let data,c,s,tab=location.hash==='#gemelos'?'gemelos':location.hash==='#controller'?'controller':location.hash==='#promesas'?'promesas':'resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
+let data,c,s,tab=paginaActual(),sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
  if(x)timer=setTimeout(()=>aviso(''),8500);
@@ -39,8 +39,21 @@ async function action(accion,args={}){
  if(accion==='dotacion')motivo='';
  await cargar(res);aviso(data.historial[0].tipo+' · versión '+data.version);
 }
-function go(key){tab=key;aviso('');render();window.scrollTo(0,0)}
+function paginaActual(){
+ const key=location.hash.slice(1);
+ return Object.hasOwn(pages,key)?key:'resumen';
+}
+function go(key){
+ if(key!==paginaActual())history.pushState(null,'','#'+key);
+ tab=key;aviso('');render();window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>{
+ const key=paginaActual();
+ if(!data){tab=key;return}
+ if(tab!==key)go(key);
+});
 function render(){
+ if(tab!==paginaActual())history.replaceState(null,'','#'+tab);
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
  $('#content').innerHTML=({resumen,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
