@@ -73,7 +73,7 @@ class Controller(TestCase):
     def test_gateway(self):
         ruta = Path(servicio.DB).parent / "gateway.json"
         ruta.write_text(json.dumps({"uno":dict(base="https://example.org/v1", modelo="demo",
-                                               clave_env="PRUEBA_TOKEN", esquema=True)}))
+                                               clave_env="PRUEBA_TOKEN", esquema=True, thinking="disabled")}))
         with patch.object(gateway, "CONFIG", ruta), patch.dict(os.environ, PRUEBA_TOKEN="privado"), \
                 patch("gateway.http.client.HTTPSConnection") as http:
             opciones = json.loads(servicio.responder("GET", "/api/proveedores")[2])
@@ -90,6 +90,7 @@ class Controller(TestCase):
             self.assertEqual(headers["Authorization"], "Bearer privado")
             self.assertNotIn(b"43926426", cuerpo)
             self.assertNotIn(b"privado", cuerpo)
+            self.assertEqual(json.loads(cuerpo)["thinking"], {"type":"disabled"})
             res.status = 302
             self.assertEqual(self.consulta("Utilidad", "uno")["origen"], "reglas")
             self.assertEqual(conexion.request.call_count, 2)

@@ -44,7 +44,7 @@ function render(){
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
  $('#content').innerHTML=({resumen,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
- if(tab==='controller'){prepararController();prepararCaso()}
+ if(tab==='controller'){prepararController();prepararCaso();prepararAutonomia()}
  if(tab==='gemelos')prepararGemelos();
  if(tab==='promesas')prepararPromesa();
  if(tab==='registro')leerMemoria($('#memoria'));
@@ -368,7 +368,7 @@ function controller(){
  const ejemplos=['¿Qué alertas hay en la investigación?', '¿Qué utilidad y fecha de entrega proyectamos?','¿Qué reportan los cuatro gemelos de P165?','¿Cuánta placa falta según bodega en P165?','¿Qué partidas controlan el atraso?',
   '¿Conviene reforzar P165 con 12 personas?','¿Qué falta para aprobar la decisión?',
   '¿Se cumplieron las promesas de P165?','¿Qué cambios registró GRAIL?'];
- return title('Controller de obra',tag('Ensayo '+s.ronda+' · v'+data.version))+panelCaso()+`
+ return title('Controller de obra',tag('Ensayo '+s.ronda+' · v'+data.version))+panelCaso()+panelAutonomo()+`
  <div class="split consulta">
  <div class="stack">
  <form class="card" id="consulta">
@@ -526,4 +526,83 @@ function prepararCaso(){
    correr(()=>action(accion,{...campos,gemelo:t.rol,clave:t.clave,partida:caso.partida}));
   };
  });
+}
+
+let seguimiento=null, ultimaRevision=null;
+function panelAutonomo(){
+ if(!data.investigacion.partida)return '';
+ return `<section class="card caso"><div class="between"><h2>Investigación autónoma</h2>
+ <div class="actions"><button id="localAuto">Revisar localmente</button>
+ <button class="primary" id="flashAuto" disabled>Investigar con DeepSeek Flash</button></div></div>
+ <p class="muted">Flash recibe alertas, indicadores y estados de los cuatro gemelos sintéticos. Hasta dos consultas externas por ciclo. Solo lectura.</p>
+ <label><input type="checkbox" id="seguirAuto"> Repetir con Flash al ver nuevas versiones de este ensayo en Controller</label>
+ <div id="informeAuto" aria-live="polite" class="sp"></div></section>`;
+}
+
+function informeAutonomo(r){
+ const pruebas={ritmo:'Productividad observada',dotacion:'Comparación de equipos',ruta:'Ruta crítica'};
+ return `<div class="between"><h3>Informe para jefatura · ${esc(r.partida)}</h3>
+ ${tag(esc(r.origen)+' · v'+r.version)} ${tag('GRAIL · '+esc(r.memoria),r.memoria!=='Verificada')}</div>
+ ${r.aviso?`<div class="notice warn">${esc(r.aviso)}</div>`:''}
+ <p>${esc(r.conclusion)}</p>
+ <div class="notice"><b>${pruebas[r.prueba]} · Simulación del motor</b><p>${esc(r.simulacion)}</p></div>
+ <div class="cols sp"><div><div class="over">Consultas en orden de prioridad</div>
+ ${r.consultas.map((f,i)=>`<details class="sp"><summary>${i+1}. ${esc(f.nombre)} · ${esc(f.estado)}</summary>
+ <p>${esc(f.dato)} · ${esc(f.valor)}</p><small>Fuente · ${esc(f.fuente)}</small>
+ ${f.historial.map(h=>`<p>GRAIL v${h.version} · ${esc(h.estado)}</p>`).join('')}</details>`).join('')}
+ </div><div><div class="over">Contrastes y seguimiento</div>
+ ${r.contrastes.map((x,i)=>`<details class="sp" ${i?'':'open'}><summary>${esc(x.roles)}</summary>
+ <p>${esc(x.hecho)}</p><b>${esc(x.pregunta)}</b></details>`).join('')||'<p>Sin contrastes adicionales.</p>'}
+ </div></div>`;
+}
+
+async function prepararAutonomia(){
+ const salida=$('#informeAuto');
+ if(!salida)return;
+ const local=$('#localAuto'),flash=$('#flashAuto'),seguir=$('#seguirAuto');
+ const version=data.version,ensayo=s.ronda;
+ if(seguimiento!==ensayo)seguimiento=null;
+ seguir.checked=seguimiento===ensayo;
+ let disponible=false;
+ async function ejecutar(proveedor){
+  if(ultimaRevision?.version===version && ultimaRevision.enCurso)return;
+  const revision={version,enCurso:true,html:'Consultando a los gemelos y contrastando evidencias…'};
+  ultimaRevision=revision;
+  salida.textContent=revision.html;
+  local.disabled=flash.disabled=true;
+  try{
+   const r=await api('controller',{modo:'investigar',proveedor});
+   if(r.version!==data.version||r.ensayo!==s.ronda)return;
+   revision.html=informeAutonomo(r);
+  }catch(e){revision.html=esc(e.message)}
+  finally{
+   revision.enCurso=false;
+   if(ultimaRevision===revision && data.version===version && $('#informeAuto')){
+    $('#informeAuto').innerHTML=revision.html;
+    $('#localAuto').disabled=false;
+    $('#flashAuto').disabled=!$('#flashAuto').dataset.disponible;
+   }
+  }
+ }
+ local.onclick=()=>ejecutar('reglas');
+ flash.onclick=()=>ejecutar('deepseek');
+ seguir.disabled=true;
+ seguir.onchange=()=>{
+  seguimiento=seguir.checked?ensayo:null;
+  if(seguir.checked)ejecutar('deepseek');
+ };
+ if(ultimaRevision?.version===version){
+  salida.innerHTML=ultimaRevision.html;
+  local.disabled=ultimaRevision.enCurso;
+ }
+ try{
+  const r=await api('proveedores');
+  if(!salida.isConnected)return;
+  disponible=r.proveedores.some(p=>p.id==='deepseek'&&p.modelo==='deepseek-flash');
+ }catch{ /* La revisión local sigue disponible. */ }
+ if(!disponible){flash.textContent='Flash sin configurar';return}
+ flash.dataset.disponible='si';
+ flash.disabled=local.disabled;
+ seguir.disabled=false;
+ if(seguir.checked && ultimaRevision?.version!==version)ejecutar('deepseek');
 }

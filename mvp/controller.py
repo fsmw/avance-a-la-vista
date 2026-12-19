@@ -2,6 +2,7 @@
 from contextlib import closing
 import sqlite3
 
+import autonomia
 import gateway
 import gemelos
 import memoria
@@ -115,9 +116,6 @@ def responder_tema(tema, panel, recuerdos, partida):
 
 
 def consultar(db, panel_fn, b):
-    pregunta = b.get("pregunta")
-    if not isinstance(pregunta, str) or not 3 <= len(pregunta.strip()) <= 500:
-        raise ValueError("Escribe una consulta de 3 a 500 caracteres.")
     proveedor = b.get("proveedor", "reglas")
     if not isinstance(proveedor, str):
         raise ValueError("Proveedor inválido.")
@@ -129,6 +127,18 @@ def consultar(db, panel_fn, b):
     ensayo = panel["estado"]["ronda"]
     if type(b.get("version")) is not int or b["version"] != version:
         raise Conflicto
+    def vigente():
+        with closing(sqlite3.connect(db)) as con:
+            if con.execute("SELECT MAX(version) FROM eventos").fetchone()[0] != version:
+                raise Conflicto
+
+    if b.get("modo") == "investigar":
+        resultado = autonomia.investigar(panel, recuerdos, proveedor, vigente)
+        vigente()
+        return resultado
+    pregunta = b.get("pregunta")
+    if not isinstance(pregunta, str) or not 3 <= len(pregunta.strip()) <= 500:
+        raise ValueError("Escribe una consulta de 3 a 500 caracteres.")
     partida, base = verificador.interpretar(pregunta)
     if partida and not any(p["id"] == partida for p in panel["calculo"]["partidas"]):
         raise ValueError("La partida no pertenece a esta obra.")
@@ -174,9 +184,6 @@ def consultar(db, panel_fn, b):
                 lineas.append(ficha["control"]["pregunta"])
             bloques.append(dict(tema=tema, texto="\n".join(lineas),
                                 fuente=f"{ficha['fuente']} · v{version}"))
-    # No mantener abierta la transacción de lectura durante la inferencia.
-    with closing(sqlite3.connect(db)) as con:
-        if con.execute("SELECT MAX(version) FROM eventos").fetchone()[0] != version:
-            raise Conflicto
+    vigente()
     return dict(version=version, ensayo=ensayo, obra=panel["calculo"]["obra"],
                 origen=origen, aviso=aviso, bloques=bloques)
