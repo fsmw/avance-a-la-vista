@@ -89,5 +89,31 @@ class Canal(unittest.TestCase):
             w.roles = original
 
 
+    def test_kapso_firma_hex_sin_prefijo(self):
+        cuerpo = b'{"message":{}}'
+        f = hmac.new(b"sk", cuerpo, hashlib.sha256).hexdigest()
+        self.assertTrue(w.firma_kapso_valida(cuerpo, f, "sk"))
+        self.assertFalse(w.firma_kapso_valida(cuerpo, "sha256=" + f, "sk"))
+
+    def test_kapso_texto_e_imagen(self):
+        texto = {"message": {"id": "wamid.K1", "type": "text", "from": "56911111111", "text": {"body": "hola"},
+                             "kapso": {"direction": "inbound"}}, "conversation": {}, "phone_number_id": "1"}
+        img = {"message": {"id": "wamid.K2", "type": "image", "image": {"id": "M", "caption": "muro"},
+                           "kapso": {"direction": "inbound", "media_url": "https://api.kapso.ai/media/x",
+                                     "media_data": {"content_type": "image/png"}}},
+               "conversation": {"phone_number": "+56922222222"}}
+        a = w.extraer_mensajes(texto)[0]
+        self.assertEqual((a["de"], a["texto"]), ("56911111111", "hola"))
+        b = w.extraer_mensajes(img)[0]
+        self.assertEqual((b["de"], b["mime"], b["texto"], b["media_url"]),
+                         ("56922222222", "image/png", "muro", "https://api.kapso.ai/media/x"))
+
+    def test_kapso_lote(self):
+        lote = {"type": "whatsapp.message.received", "batch": True, "data": [
+            {"message": {"id": "a", "type": "text", "from": "1", "text": {"body": "x"}}},
+            {"message": {"id": "b", "type": "text", "from": "1", "text": {"body": "y"}, "kapso": {"direction": "outbound"}}}]}
+        self.assertEqual([m["id"] for m in w.extraer_mensajes(lote)], ["a"])
+
+
 if __name__ == "__main__":
     unittest.main()

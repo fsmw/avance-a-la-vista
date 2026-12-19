@@ -54,7 +54,12 @@ VERIFY_TOKEN = os.environ.get("WA_VERIFY_TOKEN", "")
 APP_SECRET = os.environ.get("WA_APP_SECRET", "")
 GRAPH = os.environ.get("WA_GRAPH_VERSION", "v23.0")   # usar la versión que muestra el ejemplo de Meta
 PANEL_URL = os.environ.get("PANEL_URL", "")
-SIMULADO = not (TOKEN and PHONE_ID)
+# Proveedor: "meta" (Cloud API directa) o "kapso" (Kapso como intermediario, compatible con Meta).
+KAPSO_API_KEY = os.environ.get("KAPSO_API_KEY", "")
+KAPSO_WEBHOOK_SECRET = os.environ.get("KAPSO_WEBHOOK_SECRET", "")
+KAPSO_BASE = os.environ.get("KAPSO_BASE", "https://api.kapso.ai/meta/whatsapp/v24.0")
+PROVEEDOR = os.environ.get("WA_PROVEEDOR") or ("kapso" if KAPSO_API_KEY else "meta")
+SIMULADO = not (PHONE_ID and (KAPSO_API_KEY if PROVEEDOR == "kapso" else TOKEN))
 REGISTRO = AQUI / "registro" / "respuestas.jsonl"
 
 # Preguntas por rol (Guía del panel, p. 10). Cada una se responde con botones.
@@ -102,16 +107,18 @@ def _post(payload: dict) -> dict:
     if SIMULADO:
         print("[SIMULADO] enviaría:", json.dumps(payload, ensure_ascii=False))
         return {"simulado": True}
-    req = urllib.request.Request(
-        f"https://graph.facebook.com/{GRAPH}/{PHONE_ID}/messages",
-        data=json.dumps(payload).encode(), method="POST",
-        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+    if PROVEEDOR == "kapso":
+        url, auth = f"{KAPSO_BASE}/{PHONE_ID}/messages", {"X-API-Key": KAPSO_API_KEY}
+    else:
+        url, auth = f"https://graph.facebook.com/{GRAPH}/{PHONE_ID}/messages", {"Authorization": f"Bearer {TOKEN}"}
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                 headers={**auth, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         detalle = e.read().decode(errors="replace")
-        print(f"Error de Meta {e.code}: {detalle}", file=sys.stderr)
+        print(f"Error de {PROVEEDOR} {e.code}: {detalle}", file=sys.stderr)
         return {"error": e.code, "detalle": detalle}
 
 
@@ -161,29 +168,52 @@ def firma_valida(cuerpo: bytes, cabecera: str, secreto: str = None) -> bool:
     return hmac.compare_digest(esperado, cabecera or "")
 
 
+def firma_kapso_valida(cuerpo: bytes, cabecera: str, secreto: str = None) -> bool:
+    """Kapso: X-Webhook-Signature = HMAC-SHA256(secret_key del webhook, cuerpo crudo) en hex, sin prefijo."""
+    secreto = KAPSO_WEBHOOK_SECRET if secreto is None else secreto
+    if not secreto:
+        return SIMULADO
+    esperado = hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, (cabecera or "").strip())
+
+
+def _normalizar(m: dict) -> dict:
+    """Un mensaje entrante (formato Meta; Kapso usa los mismos campos más un bloque `kapso`)."""
+    item = {"id": m.get("id"), "de": m.get("from"), "tipo": m.get("type"), "ts": m.get("timestamp"),
+            "texto": "", "pregunta_id": None, "respuesta": None}
+    if m.get("type") == "text":
+        item["texto"] = (m.get("text") or {}).get("body", "")
+    elif m.get("type") == "interactive" and (m.get("interactive") or {}).get("type") == "button_reply":
+        br = m["interactive"]["button_reply"]
+        item["texto"] = br.get("title", "")
+        if "|" in br.get("id", ""):
+            item["pregunta_id"], item["respuesta"] = br["id"].split("|", 1)
+    elif m.get("type") == "button":                       # respuesta a botón de plantilla
+        item["texto"] = (m.get("button") or {}).get("text", "")
+    elif m.get("type") == "image":                        # foto de obra
+        img = m.get("image") or {}
+        k = m.get("kapso") or {}
+        item["media_id"] = img.get("id")
+        item["media_url"] = k.get("media_url") or (k.get("media_data") or {}).get("url")
+        item["mime"] = img.get("mime_type") or (k.get("media_data") or {}).get("content_type") or "image/jpeg"
+        item["texto"] = img.get("caption") or (k.get("message_type_data") or {}).get("caption", "")
+    return item
+
+
 def extraer_mensajes(evento: dict) -> list[dict]:
-    """Normaliza el JSON del webhook de Meta a [{id, de, tipo, texto, pregunta_id, respuesta}]."""
+    """Normaliza el webhook (Meta: entry/changes/value/messages; Kapso: message o batch/data) a una lista común."""
     out = []
     for entrada in evento.get("entry", []):
         for cambio in entrada.get("changes", []):
             for m in cambio.get("value", {}).get("messages", []) or []:
-                item = {"id": m.get("id"), "de": m.get("from"), "tipo": m.get("type"), "ts": m.get("timestamp"),
-                        "texto": "", "pregunta_id": None, "respuesta": None}
-                if m.get("type") == "text":
-                    item["texto"] = m["text"].get("body", "")
-                elif m.get("type") == "interactive" and m["interactive"].get("type") == "button_reply":
-                    br = m["interactive"]["button_reply"]
-                    item["texto"] = br.get("title", "")
-                    if "|" in br.get("id", ""):
-                        item["pregunta_id"], item["respuesta"] = br["id"].split("|", 1)
-                elif m.get("type") == "button":                       # respuesta a botón de plantilla
-                    item["texto"] = m["button"].get("text", "")
-                elif m.get("type") == "image":                        # foto de obra
-                    img = m.get("image", {})
-                    item["media_id"] = img.get("id")
-                    item["mime"] = img.get("mime_type", "image/jpeg")
-                    item["texto"] = img.get("caption", "")
-                out.append(item)
+                out.append(_normalizar(m))
+    sueltos = evento.get("data") if evento.get("batch") else [evento]
+    for ev in sueltos or []:
+        m = ev.get("message") if isinstance(ev, dict) else None
+        if m and (m.get("kapso") or {}).get("direction", "inbound") == "inbound":
+            if not m.get("from"):
+                m = {**m, "from": (ev.get("conversation") or {}).get("phone_number", "").lstrip("+")}
+            out.append(_normalizar(m))
     return out
 
 
@@ -243,8 +273,12 @@ Te envían una foto tomada en terreno por WhatsApp. Responde en español de Chil
 Reglas: describe solo lo visible. No inventes cifras de avance, costos ni fechas de la obra; si estimas algo desde la imagen, di que es una estimación visual. Si la foto no es de una obra, dilo en una línea y pide una foto de terreno. La decisión final es de la jefatura en el panel."""
 
 
-def descargar_media(media_id: str) -> tuple[bytes, str]:
-    """Descarga una imagen de WhatsApp: primero pide su URL temporal y luego los bytes (ambos con el token)."""
+def descargar_media(media_id: str, media_url: str = None) -> tuple[bytes, str]:
+    """Descarga una imagen. Kapso entrega una URL directa (media_url); con Meta se pide la URL y luego los bytes."""
+    if media_url:
+        req = urllib.request.Request(media_url, headers={"X-API-Key": KAPSO_API_KEY} if KAPSO_API_KEY else {})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read(), r.headers.get_content_type() or "image/jpeg"
     auth = {"Authorization": f"Bearer {TOKEN}"}
     req = urllib.request.Request(f"https://graph.facebook.com/{GRAPH}/{media_id}", headers=auth)
     with urllib.request.urlopen(req, timeout=20) as r:
@@ -328,7 +362,7 @@ def procesar_foto(m: dict) -> str:
     if SIMULADO:
         return "[SIMULADO] Recibiría y analizaría la foto."
     try:
-        datos, mime = descargar_media(m["media_id"])
+        datos, mime = descargar_media(m.get("media_id"), m.get("media_url"))
     except Exception as ex:
         print("No pude descargar la foto:", ex, file=sys.stderr)
         return "Recibí tu foto, pero no pude descargarla desde WhatsApp. Inténtalo de nuevo."
@@ -391,7 +425,14 @@ class Webhook(BaseHTTPRequestHandler):
         if urlparse(self.path).path != "/webhook":
             return self._responder(404)
         cuerpo = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        if not firma_valida(cuerpo, self.headers.get("X-Hub-Signature-256", "")):
+        firma_kapso = self.headers.get("X-Webhook-Signature")
+        if firma_kapso is not None:                           # viene de Kapso
+            if not firma_kapso_valida(cuerpo, firma_kapso):
+                return self._responder(401)
+            evento_k = self.headers.get("X-Webhook-Event", "whatsapp.message.received")
+            if evento_k != "whatsapp.message.received":
+                return self._responder(200)                   # otros eventos (estados, etc.) se ignoran
+        elif not firma_valida(cuerpo, self.headers.get("X-Hub-Signature-256", "")):
             return self._responder(401)
         self._responder(200)                                  # responder rápido; Meta reintenta si tardamos
         try:
@@ -410,7 +451,7 @@ def main():
     cmd = sys.argv[1]
     if cmd == "servir":
         puerto = int(os.environ.get("PORT", "8088"))
-        print(f"Webhook ODINA en http://0.0.0.0:{puerto}/webhook · modo {'SIMULADO' if SIMULADO else 'REAL'}")
+        print(f"Webhook ODINA en http://0.0.0.0:{puerto}/webhook · modo {'SIMULADO' if SIMULADO else 'REAL'} · vía {PROVEEDOR}")
         ThreadingHTTPServer(("0.0.0.0", puerto), Webhook).serve_forever()
     elif cmd == "preguntar":
         print(preguntar(sys.argv[2]))
