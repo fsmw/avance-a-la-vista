@@ -13,7 +13,7 @@ mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
 grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
 gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
 label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
-pages={resumen:'Resumen',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
+pages={resumen:'Resumen',chat:'Chat',controller:'Controller',gemelos:'Gemelos',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',promesas:'Promesas',registro:'Bitácora'};
 let data,c,s,tab=paginaActual(),sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
 function aviso(x,warning=false){
  clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
@@ -56,7 +56,8 @@ function render(){
  if(tab!==paginaActual())history.replaceState(null,'','#'+tab);
  $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
  $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
- $('#content').innerHTML=({resumen,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
+ $('#content').innerHTML=({resumen,chat,controller,gemelos,partidas,importar,escenarios,promesas,registro})[tab]();
+ if(tab==='chat')prepararChat()
  if(tab==='controller'){prepararController();prepararCaso();prepararAutonomia()}
  if(tab==='gemelos')prepararGemelos();
  if(tab==='promesas')prepararPromesa();
@@ -381,7 +382,7 @@ function controller(){
  const ejemplos=['¿Qué alertas hay en la investigación?', '¿Qué utilidad y fecha de entrega proyectamos?','¿Qué reportan los cuatro gemelos de P165?','¿Cuánta placa falta según bodega en P165?','¿Qué partidas controlan el atraso?',
   '¿Conviene reforzar P165 con 12 personas?','¿Qué falta para aprobar la decisión?',
   '¿Se cumplieron las promesas de P165?','¿Qué cambios registró GRAIL?'];
- return title('Controller de obra',tag('Ensayo '+s.ronda+' · v'+data.version))+panelCaso()+panelAutonomo()+`
+ return title('Controller de obra',btn('chat','Conversar con OdinIA →','primary'))+panelCaso()+panelAutonomo()+`
  <div class="split consulta">
  <div class="stack">
  <form class="card" id="consulta">

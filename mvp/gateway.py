@@ -52,7 +52,7 @@ def opciones():
         return []
 
 
-def solicitar(nombre, instrucciones, pregunta, esquema):
+def solicitar(nombre, instrucciones, pregunta, esquema, *, registro=None):
     p = configuracion().get(nombre)
     if not p:
         raise NoDisponible("Proveedor sin configurar.")
@@ -73,7 +73,7 @@ def solicitar(nombre, instrucciones, pregunta, esquema):
     if p.get("thinking") == "disabled":
         cuerpo["thinking"] = {"type": "disabled"}
     if p.get("limitar_tokens", True):
-        cuerpo["max_tokens"] = 192
+        cuerpo["max_tokens"] = 768 if registro is not None else 192
     try:
         args = dict(host=url.hostname, port=url.port, timeout=int(p.get("timeout", 25)))
         conexion = (http.client.HTTPSConnection(**args, context=ssl.create_default_context())
@@ -89,10 +89,15 @@ def solicitar(nombre, instrucciones, pregunta, esquema):
             conexion.close()
         if len(raw) > 65536:
             raise ValueError
-        mensaje = json.loads(raw)["choices"][0]["message"]["content"]
+        respuesta = json.loads(raw)
+        mensaje = respuesta["choices"][0]["message"]["content"]
         if not isinstance(mensaje, str):
             raise ValueError
-        return json.loads(mensaje)
-    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError,
+        resultado = json.loads(mensaje)
+        if registro is not None:
+            registro.append(dict(id=respuesta.get("id"), modelo=respuesta.get("model", p["modelo"]),
+                                 tokens=respuesta.get("usage", {}).get("total_tokens")))
+        return resultado
+    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, AttributeError,
             TypeError, RecursionError, OverflowError):
         raise NoDisponible("El proveedor no respondió con un plan válido.") from None

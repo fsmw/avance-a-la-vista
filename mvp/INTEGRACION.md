@@ -146,3 +146,13 @@ Invoca `POST /api/controller` sin pregunta, con la versión vigente y el perfil 
 ```
 
 La respuesta incluye `version`, `ensayo`, `partida`, `origen`, `aviso`, `memoria`, `prueba`, `simulacion`, `consultas` en orden de prioridad, `contrastes` con hecho y pregunta, `conclusion` y `pendientes`. Muestra siempre el aviso de recuperación local y la situación de GRAIL. Descarta informes de otras versiones. HTTP 409 indica un cierre obsoleto, incluso entre rondas. HTTP 422 indica, entre otros casos, que falta un frente abierto. La operación es de solo lectura. El seguimiento se activa en el cliente y puede generar consumo externo por cada versión mostrada.
+
+## Chat
+
+`POST /api/controller` admite una conversación de solo lectura, con el perfil de servidor `deepseek` configurado para Flash y JSON.
+
+```json
+{"version":1,"modo":"chat","pregunta":"¿Y si solo tengo 6?","previas":["¿Conviene pasar de 8 a 12 personas en P165?"]}
+```
+
+Se aceptan hasta seis preguntas anteriores de 800 caracteres cada una. Las respuestas anteriores no se reutilizan como evidencia. Se recalcula sobre la versión solicitada. La respuesta incluye `texto`, `fuentes`, `operacion`, `pasos`, `llamadas`, `salida_modelo`, `version`, `ensayo` y `ms`. Cada paso distingue la propuesta original del modelo, la solicitud con los valores predeterminados y los datos devueltos. HTTP 409 indica cambio de versión. HTTP 422 incluye errores de proveedor y respuestas que no superan la verificación.

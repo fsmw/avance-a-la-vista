@@ -3,6 +3,7 @@ from contextlib import closing
 import sqlite3
 
 import autonomia
+import agente_chat
 import gateway
 import gemelos
 import memoria
@@ -132,6 +133,8 @@ def consultar(db, panel_fn, b):
             if con.execute("SELECT MAX(version) FROM eventos").fetchone()[0] != version:
                 raise Conflicto
 
+    if b.get("modo") == "chat":
+        return agente_chat.conversar(panel, recuerdos, b, vigente)
     if b.get("modo") == "investigar":
         resultado = autonomia.investigar(panel, recuerdos, proveedor, vigente)
         vigente()
