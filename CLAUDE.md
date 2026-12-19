@@ -13,7 +13,7 @@ Proyecto: Cerebro Digital de Obra, Hack CChC 2026. Obra sintética DEMO-01, cort
 
 ## Repos de referencia
 - Catálogo: `referencias/catalogo.csv` (fuente) e `referencias/INDICE.md` (generado).
-- Agregar un repo: `python3 referencias/catalogo.py agregar OWNER/REPO --categoria <agentes|front|datos|vision|bim|planificacion|costos|otro> --quien <vicente|ignacio> --tarea <T-..> --tomar "<qué tomamos>"`.
+- Agregar un repo: `python3 referencias/catalogo.py agregar OWNER/REPO --categoria <agentes|front|datos|vision|bim|planificacion|costos|canal|otro> --quien <vicente|ignacio> --tarea <T-..> --tomar "<qué tomamos>"`.
 - Marcar uso: `python3 referencias/catalogo.py estado OWNER/REPO usado --tomar "..."`.
 - Respetar la columna `uso_licencia`: "copiar citando" (MIT/Apache/BSD), "usar como librería" (LGPL), "solo mirar" (sin licencia), "solo inspirarse" (GPL/AGPL). Al copiar código, citar el repo y la licencia en un comentario.
 
