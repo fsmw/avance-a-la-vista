@@ -48,6 +48,7 @@ function tarjeta(o){
  <span class="tag ${o.archivada||o.atraso?'warn':''}">${o.archivada?'Archivada':!o.entrega?'Sin programa':o.atraso?o.atraso+' días de atraso':'En plazo'}</span></div>
  <h2>${esc(o.nombre)}</h2><p>${esc(o.ubicacion||'Sin ubicación')} · ${o.partidas.length} partidas</p></div>
  <div>${cifra('Presupuesto',moneda(o.presupuesto))}<small>Término programado · ${o.entrega||'Pendiente'}</small></div>
+ <div><b>${o.abiertos.length} investigaciones abiertas</b><small>Plazo · ${o.verificadas?o.cumplidas+' de '+o.verificadas+' promesas cumplidas':'Sin resultados verificados'}</small></div>
  <div class="between">${boton('obra:'+o.id,'Abrir obra →','small primary')}${o.partidas.length?boton('agentes:'+o.id,'Controller','small'):''}${admin?boton((o.archivada?'restaurar':'archivar')+':'+o.id,o.archivada?'Restaurar':'Archivar','small'):''}</div></section>`;
 }
 function cartera(){
@@ -159,7 +160,7 @@ async function accion(a,el){
  if(k==='demo'){el.textContent='Preparando la demo…';try{await api('/demo',{});location.href='/demo'}finally{el.textContent='Cargar datos demo'}}
  if(k==='agentes'){
   if($('#estado')?.textContent==='Cambios sin guardar')throw Error('Guarda la obra antes de consultar al Controller.');
-  await abrirAgentes(o);
+  await abrirAgentes(o,o.abiertos.find(k=>o.partidas.some(p=>p.codigo===k)));
  }
  if(k==='nueva')editar();
  if(k==='obra')editar(o);

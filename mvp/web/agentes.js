@@ -22,7 +22,11 @@ function registroAgente(r){
  let desc='';
  if(r.tipo==='acta'){
   desc=`<b>${esc(r.nombre)} · ${r.datos.corte}</b><p>${r.datos.hechos.length} datos comparables · ${r.datos.diferencias.length} diferencias</p>
+  ${r.datos.hechos.filter(h=>h.metodo).map(h=>`<small>Flash · ${esc(h.ref)} · ${esc(h.campo)} · ${esc(h.valor)}</small>`).join('')}
+  ${(r.llamadas||[]).map(x=>`<small>${esc(x.modelo)} · ${esc(x.id)} · ${esc(x.tokens)} tokens</small>`).join('')}
   <details><summary>Ver citas originales</summary>${Object.entries(r.fragmentos).map(([k,f])=>`<p><b>${esc(k)} · ${esc(f.origen)}</b> ${esc(f.texto)}</p>`).join('')}</details>`;
+ }else if(r.tipo==='investigacion'){
+  desc=`Investigación #${r.datos.caso} · ${esc(r.datos.estado)}<p>${esc(r.evidencia)}</p>`;
  }else if(r.tipo==='promesa'){
   desc=`<b>${esc(r.responsable)} · meta ${r.datos.meta}</b><p>${esc(r.evidencia)}</p>`;
  }else if(r.tipo==='resultado'){
@@ -35,6 +39,9 @@ function documentosAgente(v){
  <small>El acta completa será visible para los usuarios de esta obra. Se extraen líneas explícitas de la partida seleccionada, por ejemplo «${esc(v.partida)}. Terreno confirma 8 personas.» y «${esc(v.partida)}. Despacho pendiente.»</small>
  ${campo('corte','Fecha del acta','','date')}
  <label>TXT, DOCX o PDF · hasta 2 MB<input name="archivo" type="file" required accept=".txt,.docx,.pdf"></label>
+ <label><input name="autorizaActa" type="checkbox"> Autorizo enviar a DeepSeek Flash los fragmentos que mencionan esta partida y su fecha de corte.</label>
+ <button id="extraerObra" type="button" disabled>Extraer con Flash</button>
+ <div class="stack" id="propuestas" aria-live="polite"></div>
  <button class="primary">Archivar y contrastar</button></form></details>`;
 }
 function promesaAgente(v){
@@ -59,6 +66,7 @@ function mostrarAgentes(){
  <div><small>Memoria del frente</small><span class="tag ${v.pendientes?'warn':''}">${v.pendientes?'GRAIL · '+v.pendientes+' pendientes':'GRAIL · Verificada'}</span></div>
  <button type="button" id="sincronizar" class="small">Actualizar</button></section>
  <div class="split sp agentes"><div class="stack">
+ ${seguimientoAgente(v,solo)}
  <section class="card stack"><div class="between"><h2>Investigación automática</h2><span class="tag ${v.alertas.length?'warn':''}">${v.alertas.length} alertas</span></div>
  ${v.alertas.map(a=>`<div class="notice warn"><b>${esc(v.roles[a.rol])}</b><p>${esc(a.detalle)}</p><p>${esc(a.paso)}</p></div>`).join('')||'<p>Sin alertas con la evidencia disponible.</p>'}
  ${v.abierta?`<p>Compromiso de ${esc(v.abierta.responsable)} para ${v.abierta.datos.meta}</p>`:''}</section>
@@ -70,10 +78,19 @@ function mostrarAgentes(){
  <button class="primary">Investigar</button></div>
  <div id="autorizar" hidden><label><input name="consentimiento" type="checkbox"> Autorizo enviar mi pregunta y los indicadores seleccionados a este proveedor en dos llamadas. Evitaré incluir información privada.</label></div>
  </form>`}</section></div>
- <aside class="stack"><section class="card stack"><h2>Gemelos digitales</h2>
+ <aside class="stack">${indiceAgente(v.indice)}<section class="card stack"><h2>Gemelos digitales</h2>
  ${Object.entries(v.gemelos).map(([k,d])=>`<div><b>${esc(v.roles[k])}</b><p>${esc(d)}</p></div>`).join('')}</section>
  ${solo?'':documentosAgente(v)+promesaAgente(v)}
  <section class="card"><h2>Evidencia compartida</h2>${v.registros.map(registroAgente).join('')}</section></aside></div>`);
+ const acta=$('[data-agente=acta]');
+ if(acta){
+  const limpiar=()=>{$('#propuestas').replaceChildren();delete acta.dataset.token};
+  acta.elements.corte.onchange=acta.elements.archivo.onchange=limpiar;
+  acta.elements.autorizaActa.onchange=()=>{
+   $('#extraerObra').disabled=!acta.elements.autorizaActa.checked;
+  };
+  $('#extraerObra').onclick=()=>{if(acta.reportValidity())ejecutar(()=>enviarAgente(acta,true))};
+ }
  const selector=$('#frente');
  selector.onchange=()=>ejecutar(async()=>{
   const elegido=selector.value;selector.value=p.codigo;
@@ -87,11 +104,21 @@ function mostrarAgentes(){
  };
  $('#turnos').scrollTop=$('#turnos').scrollHeight;
 }
-async function enviarAgente(form){
- const {o,v}=expediente,boton=form.querySelector('button'),texto=boton.textContent;
+async function enviarAgente(form,extraer=false){
+ const {o,v}=expediente,boton=extraer?$('#extraerObra'):form.querySelector('button:not([type=button])'),texto=boton.textContent;
  const b=Object.fromEntries(new FormData(form));
- const accion=form.dataset.agente;
- if(accion==='acta'){
+ const accion=extraer?'extraer':form.dataset.agente;
+ if(accion==='seguimiento'){
+  b.flash=b.flash==='on';
+  b.consentimiento=b.flash;
+  if(b.flash&&!confirm('¿Activar hasta una consulta automática diaria a Flash para priorizar alertas de esta obra?'))return;
+ }
+ if(accion==='cerrar')b.caso=Number(form.dataset.caso);
+ if(form.dataset.agente==='acta'){
+  if(form.dataset.token&&!extraer){
+   b.token=form.dataset.token;
+   b.seleccion=new FormData(form).getAll('aceptar').map(Number);
+  }
   if(b.archivo.size>2000000)throw Error('El documento supera 2 MB.');
   const archivo=b.archivo,lector=new FileReader();
   const url=await new Promise((ok,error)=>{
@@ -100,15 +127,65 @@ async function enviarAgente(form){
   });
   b.archivo={nombre:archivo.name,base64:url.split(',')[1]};
  }
- b.consentimiento=b.consentimiento==='on';
+ if(accion==='chat')b.consentimiento=b.consentimiento==='on';
+ if(extraer)b.consentimiento=b.autorizaActa==='on';
  if(accion==='resultado')b.promesa=v.abierta.id;
- boton.disabled=$('#frente').disabled=true;
- boton.textContent=accion==='chat'?'Consultando fuentes…':'Registrando…';
+ const botones=[...form.querySelectorAll('button,input')];
+ const previos=botones.map(x=>x.disabled);
+ botones.forEach(x=>x.disabled=true);
+ $('#frente').disabled=true;
+ boton.textContent=extraer?'Extrayendo…':accion==='chat'?'Consultando fuentes…':'Registrando…';
  try{
-  expediente.v=await api('/agentes',{...b,accion,id:o.id,revision:o.revision,cursor:v.cursor,partida:v.partida});
+  const resultado=await api('/agentes',{...b,accion,id:o.id,revision:o.revision,cursor:v.cursor,partida:v.partida});
+  if(extraer){
+   form.dataset.token=resultado.token;
+   $('#propuestas').innerHTML=`<small>${resultado.propuestas.length} propuestas · ${resultado.descartados} descartadas. Marca los hechos respaldados. Al archivar se conserva el acta completa, los datos locales y la selección.</small>
+    ${resultado.propuestas.map((h,i)=>`<label class="notice"><input name="aceptar" type="checkbox" value="${i}"> ${esc(h.campo)} · ${esc(h.valor)}<small>${esc(h.ref)} · ${esc(h.cita.origen)} · «${esc(h.cita.texto)}»</small></label>`).join('')}`;
+   return;
+  }
+  expediente.v=resultado;
   mostrarAgentes();
   if(accion==='chat')$('#turnos').scrollIntoView({block:'center'});
  }finally{
-  boton.disabled=$('#frente').disabled=false;boton.textContent=texto;
+  botones.forEach((x,i)=>x.disabled=previos[i]);
+  $('#frente').disabled=false;boton.textContent=texto;
+  if(extraer){form.elements.autorizaActa.checked=false;boton.disabled=true}
  }
+}
+
+function indiceAgente(i){
+ const e=i.emision;
+ return `<section class="card stack"><h2>Confiabilidad del plazo</h2>
+ <div class="between"><div><small>Cumplimiento histórico de la obra</small><strong class="big">${i.historico==null?'Sin historial':i.historico+' %'}</strong></div>
+ <span>${i.cumplidas} de ${i.verificadas} verificadas</span></div>
+ <div><b>Índice supervisado · ${e?.indice!=null?e.indice+'/100':'Sin estimación'}</b>
+ <p>${e?.indice!=null?'Estimación experimental fijada al emitir la promesa.':esc(e?.aviso||i.aviso)}</p></div>
+ <details><summary>Historial de entrenamiento</summary>
+ <p>${i.elegibles} compromisos con variables de emisión · ${esc(i.modelo)}</p>
+ <small>${esc(i.aviso)}</small>
+ ${i.prueba?`<p>Entrenamiento · ${i.entrenamiento} · Prueba temporal · ${i.prueba}</p>`:''}
+ ${i.brier!=null?`<small>Error de Brier · modelo ${i.brier} · referencia ${i.referencia}. Menor es mejor.</small>`:''}
+ </details></section>`;
+}
+function seguimientoAgente(v,solo){
+ const s=v.seguimiento, c=s.casos[0],d=c?.detalle;
+ const foco=d?.alertas[d.prioridad];
+ return `<section class="card stack"><div class="between"><h2>Seguimiento autónomo</h2>
+ <span class="tag ${c?.estado==='abierto'?'warn':''}">${c?'Caso #'+c.id+' · '+esc(c.estado):s.actualizado?'Sin casos':'En espera'}</span></div>
+ <small>${s.actualizado?'Última revisión · '+esc(s.actualizado)+' UTC · '+esc(s.estado):'Las obras activas se revisan en segundo plano. Pulsa Actualizar para ver los resultados.'}</small>
+ ${c?.estado==='abierto'?`<div><b>Prioridad · ${esc(v.roles[foco.rol])}</b>
+ <p>${esc(foco.detalle)}</p><p>${esc(foco.paso)}</p>
+ <details><summary>${esc(d.planificador)} · ${Object.keys(d.fuentes).length} gemelos consultados</summary>
+ ${Object.entries(d.fuentes).map(([k,x])=>`<p><b>${esc(v.roles[k])}</b> · ${esc(x)}</p>`).join('')}
+ ${d.llamadas.map(l=>`<small>${esc(l.modelo)} · ${esc(l.id)} · ${esc(l.tokens)} tokens</small>`).join('')}</details></div>
+ ${solo?'':`<details><summary>Registrar revisión de jefatura</summary>
+ <form data-agente="cerrar" data-caso="${c.id}" class="stack sp">${campo('evidencia','Conclusión y respaldo','','text','required minlength="5" maxlength="300"')}
+ <button>Marcar caso revisado</button></form></details>`}`:''}
+ ${c?.evidencia?`<p>${esc(c.autor)} · ${esc(c.evidencia)}</p>`:''}
+ ${admin&&!solo?`<details><summary>Configuración de la obra · ${s.flash?'Flash autorizado':'Solo local'}</summary>
+ <form data-agente="seguimiento" class="stack sp">
+ <label><input type="checkbox" name="flash" ${s.flash?'checked':''}> Autorizar a Flash para priorizar alertas automáticamente</label>
+ <small>Hasta una solicitud diaria por obra con un máximo de 16 alertas estructuradas. Las comprobaciones locales continúan sin autorización externa.</small>
+ <button>Guardar configuración</button></form></details>`:''}
+ </section>`;
 }
