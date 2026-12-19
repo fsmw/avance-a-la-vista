@@ -72,7 +72,11 @@ def consultar(codigo, panel, memoria, partida, personas):
         docs = memoria.get("documentos", [])
         hechos = archivo.resumen(docs, partida)
         diferencias = archivo.diferencias(docs, partida)
-        return dict(estado="Verificada", documentos=" | ".join(hechos) or "Sin datos comparables",
+        revisiones = [f"v{d['version']} · {i['campo']} · {i['siguiente']}"
+                      for d in docs if d["verificado"] for i in d.get("investigaciones",[])
+                      if i["partida"]==partida]
+        return dict(estado="Verificada", investigaciones=" | ".join(revisiones[:6]) or "Sin investigaciones",
+                    documentos=" | ".join(hechos) or "Sin datos comparables",
                     contradicciones=" | ".join(diferencias) or "Sin diferencias registradas", reportes=" · ".join(
             f"{e['rol']} v{e['version']} {e['respuesta']}" for e in eventos[:6]) or "Sin reportes")
     ficha = gemelos.proyectar(panel, memoria, partida, ROLES[codigo])["fichas"][0]

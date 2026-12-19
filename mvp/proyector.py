@@ -28,6 +28,11 @@ def observacion(version, ensayo, fecha, tipo, resumen):
             partidas.add(partida)
             enlaces.append(dict(source=nombre, target=partida, relationship_type="DOCUMENTA",
                                 description=doc["corte"]))
+        for rol in sorted({e["rol"] for i in doc.get("investigaciones",[]) for e in i["evidencias"]}):
+            agente = "ROL_" + rol.upper()
+            entidades.append(dict(name=agente, type="ROL", description="Gemelo de "+rol))
+            enlaces.append(dict(source=agente, target=nombre, relationship_type="CONTRASTA",
+                                description="Contraste documental de solo lectura"))
         for previo in sorted({x["anterior"] for x in doc["contrastes"]}):
             otro = f"DOCUMENTO_V{previo}"
             entidades.append(dict(name=otro, type="DOCUMENTO", description="Antecedente "+doc["corte"]))
