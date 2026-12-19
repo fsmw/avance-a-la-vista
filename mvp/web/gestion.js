@@ -48,7 +48,7 @@ function tarjeta(o){
  <span class="tag ${o.archivada||o.atraso?'warn':''}">${o.archivada?'Archivada':!o.entrega?'Sin programa':o.atraso?o.atraso+' días de atraso':'En plazo'}</span></div>
  <h2>${esc(o.nombre)}</h2><p>${esc(o.ubicacion||'Sin ubicación')} · ${o.partidas.length} partidas</p></div>
  <div>${cifra('Presupuesto',moneda(o.presupuesto))}<small>Término programado · ${o.entrega||'Pendiente'}</small></div>
- <div class="between">${boton('obra:'+o.id,'Abrir obra →','small primary')}${admin?boton((o.archivada?'restaurar':'archivar')+':'+o.id,o.archivada?'Restaurar':'Archivar','small'):''}</div></section>`;
+ <div class="between">${boton('obra:'+o.id,'Abrir obra →','small primary')}${o.partidas.length?boton('agentes:'+o.id,'Controller','small'):''}${admin?boton((o.archivada?'restaurar':'archivar')+':'+o.id,o.archivada?'Restaurar':'Archivar','small'):''}</div></section>`;
 }
 function cartera(){
  const activas=datos.obras.filter(o=>!o.archivada),historicas=datos.obras.filter(o=>o.archivada);
@@ -105,7 +105,7 @@ function editar(o={}){
  obra=o;
  const solo=o.archivada||datos.yo.rol==='lector';
  pantalla(`<div class="between title"><div><div class="over">${o.id?'Obra '+o.id+' · v'+o.revision:'Cartera'}</div>
- <h1>${esc(o.nombre||'Nueva obra')}</h1></div>${boton('obras','Volver a mis obras')}</div>
+ <h1>${esc(o.nombre||'Nueva obra')}</h1></div><div class="line">${o.partidas?.length?boton('agentes:'+o.id,'Controller','primary'):''}${boton('obras','Volver a mis obras')}</div></div>
  <form id="obra" class="stack ${solo?'solo':''}" novalidate>
  <section class="card"><h2>Ficha y contrato</h2>
  <div class="campos" id="cabecera">
@@ -157,6 +157,10 @@ async function accion(a,el){
  if(k==='usuario')editarUsuario(datos.usuarios.find(x=>x.id===id));
  if(k==='nuevoUsuario')editarUsuario();
  if(k==='demo'){el.textContent='Preparando la demo…';try{await api('/demo',{});location.href='/demo'}finally{el.textContent='Cargar datos demo'}}
+ if(k==='agentes'){
+  if($('#estado')?.textContent==='Cambios sin guardar')throw Error('Guarda la obra antes de consultar al Controller.');
+  await abrirAgentes(o);
+ }
  if(k==='nueva')editar();
  if(k==='obra')editar(o);
  if(k==='archivar'||k==='restaurar'){
@@ -181,6 +185,7 @@ async function accion(a,el){
  }
 }
 async function enviar(form){
+ if(form.dataset.agente)return enviarAgente(form);
  const fd=new FormData(form),b=Object.fromEntries(fd);
  if(form.id==='obra'){
   const x=await api('/obra',{id:obra.id,revision:obra.revision,accion:'guardar',obra:leerObra()});

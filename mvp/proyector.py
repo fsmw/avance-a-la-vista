@@ -9,6 +9,7 @@ import sqlite3
 import uuid
 
 import servicio
+from verificacion_grail import registrar
 
 
 def observacion(version, ensayo, fecha, tipo, resumen):
@@ -75,19 +76,6 @@ def observacion(version, ensayo, fecha, tipo, resumen):
                 source=f"eventos:{version}", observed_at=fecha.replace(" ", "T") + "Z",
                 tags=[f"v{version}", f"ensayo-{ensayo}"], entities=entidades,
                 relationships=enlaces, content=f"DEMO-01 · Simulación. {tipo}. {resumen}")
-
-
-async def registrar(proyecto, datos):
-    escrito = await proyecto.add_observation(**datos)
-    if not escrito.ok:
-        raise RuntimeError(escrito.error)
-    lectura = await proyecto.recall(category=datos["category"])
-    if not lectura.ok:
-        raise RuntimeError(lectura.error)
-    filas = [f for f in lectura.data["observations"] if f["category"] == datos["category"]]
-    if len(filas) != 1 or filas[0]["id"] != escrito.data["observation_id"]:
-        raise RuntimeError("No se pudo verificar la observación de esta versión")
-    return filas[0]["id"]
 
 
 async def procesar(con, raiz):

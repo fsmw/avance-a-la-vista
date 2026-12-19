@@ -26,7 +26,19 @@ Conecta actividades indicando los códigos de sus predecesoras separados por com
 
 **Calcular impacto** muestra una vista previa. **Guardar obra** crea una revisión con autor y fecha. El servidor rechaza modificaciones sobre revisiones antiguas. Archivar conserva la información y bloquea la edición hasta que un administrador restaure la obra.
 
-Las obras propias tienen su ficha, partidas, cálculos e historial. El chat, GRAIL, el Controller, las promesas, el modelo de confiabilidad y los gemelos de P165 siguen vinculados exclusivamente a DEMO-01. La demo es compartida por los usuarios autorizados. Su ficha se edita en [Configurar obra](http://127.0.0.1:8765/demo#obra).
+## Controller multiobra
+
+Guarda una obra con al menos una partida. En **Mis obras** abre su **Controller** y selecciona el frente. Puedes repetir un código en distintas obras. Cada vista muestra la revisión guardada y separa la memoria de cada proyecto. Al cambiar el código o la unidad de una partida con antecedentes el servidor rechaza el cambio para conservar las referencias.
+
+- Dirección calcula holguras y compara la programación con el contrato y las promesas. Terreno muestra avance, saldo y predecesoras. Administración contrasta el presupuesto con los costos. Bodega informa el último respaldo de suministro disponible. Las alertas se recalculan al consultar o registrar evidencia.
+- En **Registrar documento** selecciona la fecha y un TXT, PDF con texto o DOCX de hasta 2 MB y 12.000 caracteres. Los PDF requieren `pdftotext`. Se guarda el texto local de todo el documento en la partida seleccionada. La extracción local compara una declaración explícita por línea que comience con el código de esa partida. Por ejemplo, archiva «P001. Terreno confirma 8 personas.» y después «P001. Terreno confirma 12 personas.» para la misma fecha. Las diferencias enlazan ambos documentos y fragmentos. El motor conserva los valores de la obra hasta que una persona los edita.
+- **Registrar promesa de término** vincula responsable, respaldo, saldo y meta. Hay una promesa abierta por partida. Para registrarla como cumplida se requiere avance completo y aceptación dentro del plazo. Las verificaciones quedan en el historial. El índice supervisado de plazo permanece reservado para simulaciones. La extracción semántica de texto libre del escenario P165 sigue disponible en DEMO-01.
+- Los editores y administradores pueden preguntar al Controller y registrar evidencia. Las cuentas lectoras y las obras archivadas tienen acceso de consulta. La interfaz muestra los 20 últimos turnos por usuario, obra y partida. Las actas y promesas se comparten entre quienes tienen acceso a la obra.
+- Con **Reglas locales** la consulta permanece en el equipo. Si autorizas un proveedor configurado, la primera solicitud envía tu pregunta para seleccionar fuentes. La segunda envía la pregunta, indicadores y alertas de esas fuentes para priorizar la evidencia. Revisa la información antes de compartirla. Los originales, nombres de archivo y conversaciones anteriores quedan en la base local. El servidor agrega las fuentes necesarias para contrastar riesgos y compone la respuesta con datos calculados. **Ejecución** muestra el plan, los complementos y las llamadas.
+
+### Memoria de cada proyecto
+
+Ejecuta `python3 iniciar.py --grail` con las dependencias de GRAIL instaladas. Para una instancia FastAPI local, inicia aparte `python3 grail_obras.py` con la misma configuración de base de datos una vez abierto el servidor. Usa un solo escritor. El proyector guarda un proyecto GRAIL independiente por obra y verifica cada escritura mediante lectura. **Actualizar** muestra el estado de sincronización. Sin el proyector, los registros permanecen pendientes en SQLite y la consulta local sigue disponible. El alta inicial de obras anteriores incorpora su última revisión. La base y los ensayos de DEMO-01 conservan su ruta propia.
 
 ## Verificar la instalación
 

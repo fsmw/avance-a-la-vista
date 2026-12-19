@@ -7,8 +7,6 @@ from xml.etree import ElementTree
 from zipfile import ZipFile, BadZipFile
 
 from formatos import exigir
-import investigacion
-import motor
 
 
 def parrafos(datos):
@@ -71,6 +69,8 @@ def preparar(panel, adjunto):
     if estado is None:
         return panel, detalle
     # La comparación y las herramientas operan sobre una copia de la misma versión.
+    import investigacion
+    import motor
     calculo = motor.calcular(estado)
     caso = investigacion.evaluar(estado, calculo, panel["promesas"], panel["version"])
     candidato = dict(panel, estado=estado, calculo=calculo, investigacion=caso)

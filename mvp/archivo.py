@@ -6,7 +6,6 @@ import re
 import unicodedata
 
 from formatos import exigir
-import motor
 
 CAMPOS = {"avance": "Avance aceptado", "personal": "Dotación confirmada",
           "placa": "Reposición de placa", "dias_restantes": "Días restantes",
@@ -34,6 +33,7 @@ def normalizar(texto):
 
 
 def extraer(fragmentos, corte):
+    import motor
     hechos = []
     for ref, fila in fragmentos.items():
         texto = normalizar(fila["texto"])
@@ -75,6 +75,7 @@ def documento(doc, corte):
 
 
 def planilla(filas):
+    import motor
     hechos, fragmentos = [], {}
     for i, fila in enumerate(filas, 1):
         ref = f"F{i}"
@@ -98,6 +99,7 @@ def guardar(con, version, ensayo, corte, fragmentos, nombre="Planilla confirmada
 
 
 def listar(con, ensayo, originales=False):
+    import motor
     columnas = "a.original" if originales else "NULL"
     filas = con.execute(f"""SELECT a.version, m.resumen, m.observacion, m.categoria, {columnas}
         FROM archivo a JOIN memoria m USING(version)
