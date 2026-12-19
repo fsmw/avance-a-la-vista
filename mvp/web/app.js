@@ -1,0 +1,245 @@
+'use strict';
+const $=q=>document.querySelector(q), num=(n,d=0)=>n==null?'Auto':Number(n).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d}),
+money=n=>n==null?'—':(n<0?'−':'')+'$'+num(Math.abs(n)),diff=n=>(n>0?'+':'')+money(n),
+date=s=>s?new Date(s+'T12:00:00').toLocaleDateString('es-CL',{day:'numeric',month:'short'}).replaceAll('.',''):'—',
+esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),
+tag=(s,a=false)=>`<span class="tag ${a?'warn':''}">${s}</span>`,
+row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`,
+card=(t,v,n,d='')=>`<div class="card stat ${d}"><div class="over">${t}</div><strong class="big">${v}</strong><small>${n}</small></div>`,
+title=(t,action='')=>`<div class="between title"><div><div class="over">${c.obra} &nbsp; / &nbsp; Corte simulado · 15 abr 2030</div><h1>${t}</h1></div>${action}</div>`,
+btn=(k,name,cls='')=>`<button class="${cls}" data-go="${k}">${name}</button>`,
+links=p=>['xlsx','csv'].map(f=>`<a class="btn small" download href="/api/plantilla?partida=${p}&formato=${f}">↓ ${f.toUpperCase()}</a>`).join(' '),
+mk=(k,n)=>`<button class="mini" data-p="${k}">${n||k}</button>`,
+grupo=()=>`<div class="actions"><span class="muted">P165 · personas</span>${[6,8,12].map(n=>`<button data-n="${n}" class="${n===s.personas?'active':''}" ${s.decision?'disabled':''}>${n}</button>`).join('')}</div>`,
+gap=n=>n===0?'A tiempo':n+' día'+(n===1?'':'s')+' de atraso',
+label={avance:'Avance',etc_clp:'Costo pendiente',ac_clp:'Costo real',dias_restantes:'Duración restante'},
+pages={resumen:'Resumen',partidas:'Partidas',importar:'Importar',escenarios:'Decisión',registro:'Bitácora'};
+let data,c,s,tab='resumen',sel='P165',find='',filter='todas',files=[],prev=null,stress=null,busy=false,rol='consulta',motivo='',timer;
+function aviso(x,warning=false){
+ clearTimeout(timer);$('#ms').innerHTML=x?`<div class="notice ${warning?'warn':''}">${esc(x)}</div>`:'';
+ if(x)timer=setTimeout(()=>aviso(''),8500);
+}
+async function api(path,body){
+ const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:data.version,...body})}:{};
+ const r=await fetch('/api/'+path,opt);
+ if(r.status===413)throw Error('El lote excede el límite de tamaño.');
+ const res=await r.json();
+ if(!r.ok){
+  if(r.status===409)await cargar();
+  throw Error(res.error||'Revisa los datos.');
+ }
+ return res;
+}
+async function cargar(res){
+ data=res||await api('estado');s=data.estado;c=data.calculo;prev=null;stress=null;render();
+}
+async function action(accion,args={}){
+ const res=await api('accion',{accion,...args});
+ if(accion==='reiniciar'){sel='P165';find='';filter='todas';files=[];rol='consulta';motivo='';tab='resumen'}
+ if(accion==='dotacion')motivo='';
+ await cargar(res);aviso(data.historial[0].tipo+' · versión '+data.version);
+}
+function go(key){tab=key;aviso('');render();window.scrollTo(0,0)}
+function render(){
+ $('#nav').innerHTML=Object.entries(pages).map(([k,v])=>btn(k,v+(k==='partidas'?' · '+c.partidas.length:''),k===tab?'on':'')).join('');
+ $('#v').textContent='Ensayo '+s.ronda+' · v'+data.version;
+ $('#content').innerHTML=({resumen,partidas,importar,escenarios,registro})[tab]();
+ if(tab==='partidas'){listado();$('#buscar').oninput=e=>{find=e.target.value;listado()};$('#filtro').onchange=e=>{filter=e.target.value;listado()}}
+ if(tab==='importar'&&$('#archivos')){
+  $('#archivos').onchange=e=>elegir(e.target.files);
+  const box=$('.drop');box.ondragover=e=>{e.preventDefault();box.classList.add('hover')};box.ondragleave=()=>box.classList.remove('hover');
+  box.ondrop=e=>{e.preventDefault();e.stopPropagation();elegir(e.dataTransfer.files)};
+ }
+ if($('#motivo'))$('#motivo').oninput=e=>motivo=e.target.value;
+}
+function curva(){
+ const a=c.curva,series=[['pv_clp','Plan','%2353667a'],['ev_clp','Valor ganado','%23008778'],['ac_clp','Costo real','%23ca642e']].map(([k,v,h])=>[k,v,h.replace('%23','#')]);
+ const x=t=>52+590*(Date.parse(t)-Date.parse('2030-01-01'))/(Date.parse('2030-08-31')-Date.parse('2030-01-01'));
+ const top=Math.ceil(Math.max(c.ac,c.ev,...a.map(t=>t.pv_clp))/4e8)*4e8,y=v=>217-v/top*192;
+ return `<div class="between"><h2>Curva S</h2><span class="muted">Costos directos · millones de CLP</span></div>
+ <div class="line compact muted">${series.map(([k,v,h])=>`<span><i class="dot" style="background:${h}"></i> ${v}</span>`).join('')}</div>
+ <div class="scroll"><svg class="chart" viewBox="0 0 678 247" role="img" aria-label="Plan acumulado hasta agosto. Valor ganado y costo real hasta el corte.">
+ ${[0,1,2,3,4].map(i=>`<path d="M52 ${y(top*i/4)}H650" stroke="#dfe8e8"/><text x="45" y="${y(top*i/4)+4}" font-size="12" fill="#496578" text-anchor="end">${num(top*i/4e6)}</text>`).join('')}
+ <path d="M${x(c.corte)} 20V217" stroke="#648692" stroke-dasharray="4 4"/><text x="${x(c.corte)}" y="13" font-size="12" text-anchor="middle" fill="#2d5266">15 abr</text>
+ ${series.map(([k,v,h])=>{
+ const pts=a.filter(t=>t[k]!=null);
+ return `<polyline fill="none" stroke-width="3" stroke="${h}" points="${pts.map(t=>x(t.fecha)+','+y(t[k])).join(' ')}"/>${pts.map(t=>`<circle r="4.3" cx="${x(t.fecha)}" cy="${y(t[k])}" stroke="white" stroke-width="1.3" fill="${h}"><title>${date(t.fecha)} · ${v} · ${money(t[k])}</title></circle>`).join('')}`
+ }).join('')}
+ ${a.filter(t=>t.fecha!==c.corte).map(t=>`<text x="${x(t.fecha)}" y="239" font-size="13" text-anchor="middle" fill="#526f7e">${date(t.fecha)}</text>`).join('')}</svg></div>
+ <div class="between txt">${series.map(([k,v,h])=>`<div><small>${v}</small><b>${money(c[k.split('_')[0]])}</b></div>`).join('')}</div>
+ <details class="sp"><summary>Ver los nueve cortes del plan</summary><div class="scroll"><table><tr><th>Fecha</th><th>Plan</th><th>Ganado</th><th>Real</th></tr>${a.map(r=>`<tr><td>${date(r.fecha)}</td>${series.map(([k])=>`<td>${money(r[k])}</td>`).join('')}</tr>`).join('')}</table></div></details>`
+}
+function ruta(){
+ return `<section class="card"><div class="between"><h2>Ruta que fija la entrega</h2>${tag(gap(c.atraso),c.atraso>0)}</div><div class="rail">${c.ruta.map(t=>`<div class="step"><b>${t.id.startsWith('P')&&!t.id.startsWith('PRU')?mk(t.id):({FAB123:'Fabricación',PRU123:'Pruebas',RECEP:'Recepción'})[t.id]||t.id}</b><small>${date(t.desde)} – ${date(t.hasta)} · ${t.dias} d</small></div>`).join('')}</div><small class="sp">Calendario corrido · 203 actividades · 319 dependencias. ${c.criticas.length?'Partidas abiertas sin holgura · '+c.criticas.join(', '):'Revisa las actividades de recepción.'}</small></section>`
+}
+function resumen(){
+ const best=c.escenarios.find(r=>r.id===c.optima),costos=c.partidas.slice().sort((a,b)=>b.desvio-a.desvio).filter(r=>r.desvio>0).slice(0,3);
+ const ult=data.historial.find(e=>e.tipo.startsWith('Importación')||e.tipo==='Nuevo ensayo');
+ return title('Control de obra',grupo())+`<div class="stack">
+ ${s.decision?`<div class="notice">${s.decision.resultado==='aprobar'?'Propuesta aprobada · ADM-01 · '+(s.reloj==='sin_acta'?'Alerta sin acta':'Meta '+s.decision.meta+' m²'):'Propuesta rechazada'} &nbsp; ${btn('escenarios','Ver decisión','small')}</div>`:''}
+ <div class="grid">
+ ${card('Utilidad proyectada',money(c.utilidad),num(c.conservada,1)+' % de la utilidad inicial','dark')}
+ ${card('Margen de obra',num(c.margen,2)+' %','Venta neta '+money(c.venta))}
+ ${card('Entrega estimada',date(c.entrega)+' '+c.entrega.slice(0,4),gap(c.atraso)+' · Meta 31 ago')}
+ ${card('Costo al término',money(c.costo),'Medida y extensión '+money(c.extra))}
+ </div>
+ ${ult?.detalle.impacto?`<div class="notice">Última carga · ${ult.detalle.filas.map(r=>r.id).join(', ')} &nbsp; | &nbsp; Utilidad ${diff(ult.detalle.impacto.utilidad)} · plazo ${ult.detalle.impacto.dias} d respecto al cierre anterior &nbsp; ${btn('registro','Ver cambios','small')}</div>`:''}
+ <div class="split"><div class="card">${curva()}</div>
+ <div class="card"><div class="between"><h2>Revisión del controller</h2>${tag(c.promesa,c.promesa!=='Respaldada')}</div>
+ <h3 class="sp">${c.atraso?'La proyección supera el 31 de agosto.':'La proyección alcanza la fecha objetivo.'}</h3>
+ <p class="txt">${c.dias?(c.optima!==c.id?'Con '+best.personas+' personas se conservarían '+money(best.utilidad-c.utilidad)+' adicionales frente a la selección actual.':'La opción '+best.id+' tiene el menor costo entre las dotaciones disponibles.'):'P165 terminada. La dotación ya no afecta el cierre.'} ${!c.criticas.includes('P165')?'Verifica el frente que ahora determina la entrega.':''}</p>
+ <div class="sp">${btn('escenarios','Revisar alternativas →','primary')}</div><div class="sep"></div>
+ <div class="between"><h3>Mayores sobrecostos previstos</h3>${btn('partidas','Ver todas','link')}</div>
+ ${costos.map(r=>`<button class="task" data-p="${r.id}"><span class="between"><span>${r.id} · ${r.zona}</span><span class="bad">${diff(r.desvio)}</span></span><small>${r.nombre}</small></button>`).join('')}</div></div>
+ ${ruta()}
+ <div class="cols"><div class="card"><h2>Desempeño a la fecha</h2>${row('Variación de costo · EV − AC',money(c.cv))}${row('Variación de avance · EV − PV',money(c.sv))}${row('Índice de costo · CPI',num(c.cpi,3))}${row('Índice de avance · SPI',num(c.spi,3))}<small class="sp">Las brechas de valor ganado se expresan en pesos. Los días de atraso provienen de la red de precedencias.</small></div>
+ <div class="card"><h2>Composición del costo</h2>${row('Real acumulado',money(c.ac))}${row('Pendiente estimado',money(c.etc))}${row('Gastos generales base',money(c.gg))}${row('Refuerzo + extensión',money(c.refuerzo)+' + '+money(c.extension))}${row('Costo final previsto',money(c.costo))}</div></div></div>`
+}
+
+function partidas(){
+ const r=c.partidas.find(i=>i.id===sel),un=r.unidad.replace('m2','m²');
+ return title('Partidas de obra',`<div class="actions">Plantilla completa ${links('todas')}</div>`)+`<div class="split">
+ <section class="card"><div class="between"><input type="search" placeholder="Código, actividad o zona" id="buscar" value="${esc(find)}"><select aria-label="Filtrar partidas" id="filtro">${Object.entries({todas:'Todas',parcial:'En ejecución',ruta:'Sin holgura',mod:'Modificadas',cost:'Con sobrecosto'}).map(([k,t])=>`<option value="${k}" ${k===filter?'selected':''}>${t}</option>`).join('')}</select></div><p class="muted compact" id="num"></p><div class="scroll" id="lista"></div></section>
+ <article class="card"><div class="between"><span class="code">${r.id} · ${r.zona} · ${r.equipo}</span>${tag(r.critica?'Crítica':r.duracion?'Abierta':'Terminada',r.critica)}</div>
+ <h2 class="sp">${r.nombre}</h2>
+ ${row('Validado / plan al corte',r.avance+' / '+r.plan+' '+un)}${row('Cantidad total',r.total+' '+un)}
+ ${row('Valor ganado',money(r.ev))}${row('Costo acumulado',money(r.ac))}${row('Costo por terminar',money(r.etc))}${row('Costo final directo',money(r.eac))}${row('Desvío vs. presupuesto',diff(r.desvio))}
+ ${row('Fin estimado',date(r.proyectado)+' · '+r.proyectado.slice(0,4))}${row('Duración pendiente',r.duracion+' d'+(r.dias?' · informada':''))}${row('Holgura',r.duracion?r.holgura+' d':'—')}
+ <details ${r.modificado?'open':''}><summary>Origen y dependencias</summary>
+ <p class="txt">Cierre base · ${r.cierre} · ${r.evidencia||'Sin acta de avance'}</p>
+ ${Object.entries(r.fuentes||{}).map(([k,v])=>`<p class="txt">${k} · ${esc(v.archivo)} · fila ${v.fila} · ${esc(v.respaldo)}</p>`).join('')}
+ <p class="txt">Predecesoras · ${r.predecesoras.join(', ')||'—'}<br>Sucesoras · ${r.sucesoras.join(', ')||'—'}</p></details>
+ <div class="notice sp"><b>Pregunta de control</b><p>${r.critica?'¿Qué recurso o entrega permite acortar esta actividad? Compara el costo de la medida con la extensión que se puede evitar.':!r.duracion?'¿El costo de cierre coincide con las facturas y los consumos conciliados?':r.desvio>0?'¿Qué parte del sobrecosto está comprometida y qué parte se puede evitar?':'¿Hay restricciones que puedan consumir los '+r.holgura+' días de holgura?'}</p></div>
+ ${s.decision?'':formulario(r)}
+ <div class="notice sp"><b>Editar con Excel o CSV · ${r.id}</b><p>Edita los valores y carga tu archivo en Importar.</p><div class="actions sp">${links(sel)} ${btn('importar','Importar','small primary')}</div></div>
+ </article></div>`
+}
+function listado(){
+ const rows=c.partidas.filter(r=>[r.id,r.nombre,r.zona].join(' ').toLowerCase().includes(find.trim().toLowerCase())&&({todas:true,parcial:r.avance>0&&r.avance<r.total,ruta:r.critica,mod:r.modificado,cost:r.desvio>0})[filter]);
+ $('#num').textContent=rows.length+' de '+c.partidas.length+' partidas · elige una fila para ver el detalle';
+ $('#lista').innerHTML=`<table><thead><tr><th>Partida</th><th>Actividad</th><th>Avance</th><th class="right">Desvío final</th></tr></thead><tbody>${rows.map(r=>`<tr data-p="${r.id}" class="selectable ${r.id===sel?'selected':''}"><td>${mk(r.id)}</td><td>${r.nombre}<small>${r.zona} ${r.critica?' · Crítica':''} ${r.modificado?' · Editada':''}</small></td><td>${num(100*r.avance/r.total,1)} %</td><td class="right ${r.desvio>0?'bad':'green'}">${diff(r.desvio)}</td></tr>`).join('')}</tbody></table>`+(rows.length?'':'<p>Modifica la búsqueda o el filtro.</p>')
+}
+const samples=[['01_avance.csv','P160 · nueva medición de avance'],['02_costo.xlsx','P138 · cambio de costo pendiente'],['03_plazo.csv','P123 · nueva duración de montaje'],['04_ruta.xlsx','P040 · restricción extrema de frente'],['05_cierre.xlsx','P160, P138 y P123 · cierre combinado'],['06_recuperar.xlsx','P123 · oferta para recuperar cuatro días'],['99_errores.csv','Una fila válida y cuatro errores']];
+function impacto(d){
+ const a=d.antes,b=d.despues;
+ const value=k=>['entrega','optima','criticas'].includes(k)?(v=>Array.isArray(v)?v.join(' · '):v):money;
+ return `<div class="notice ${d.utilidad<0?'warn':''}"><b>Utilidad ${diff(d.utilidad)} &nbsp; · &nbsp; Plazo ${d.dias>0?'+':''}${d.dias} días</b> &nbsp; · &nbsp; ${a.id} → ${b.id}<p>Cambio en costos · directos ${diff(d.directo)} · refuerzo ${diff(d.refuerzo)} · extensión ${diff(d.extension)}</p></div><div class="scroll sp"><table><thead><tr><th>Indicador</th><th class="right">Antes</th><th class="right">Después</th></tr></thead><tbody>${Object.entries({utilidad:'Utilidad',costo:'Costo final',entrega:'Entrega',criticas:'Partidas críticas',optima:'Alternativa sugerida',ev:'Valor ganado',ac:'Costo real',etc:'Costo pendiente'}).map(([k,name])=>`<tr><td>${name}</td><td class="right">${value(k)(a[k])}</td><td class="right ${String(a[k])!==String(b[k])?'green':''}"><b>${value(k)(b[k])}</b></td></tr>`).join('')}</tbody></table></div>`
+}
+function cambios(rows){
+ return `<div class="scroll">${rows.map(f=>`<div class="ledger"><b>${f.id}</b> · ${esc(f.archivo)} · fila ${f.fila}<small>${esc(f.respaldo)}</small>${f.cambios.map(i=>row(label[i.campo],num(i.antes)+' → '+num(i.despues))).join('')}</div>`).join('')}</div>`
+}
+function vista(){
+ if(!prev)return '';
+ return `<div id="preview" class="card stack"><div class="between"><h2>Vista previa · ${prev.leidas} filas</h2>${tag('Sin aplicar',true)}</div>
+ ${prev.errores.length?`<div class="notice warn"><b>Lote bloqueado · ${prev.errores.length} errores</b><p>El cierre completo se conserva. Corrige y vuelve a cargar.</p><ul>${prev.errores.map(e=>`<li>${esc(e.archivo)} ${e.fila?' · fila '+e.fila:''} — ${esc(e.detalle)}</li>`).join('')}</ul></div>`:''}
+ ${prev.impacto?impacto(prev.impacto):''}
+ ${prev.avisos.length?`<div class="notice warn"><ul>${prev.avisos.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}
+ ${prev.token?`<div class="line"><button id="aplicar" class="primary">Confirmar carga · ${prev.filas.length} partidas</button><button id="cancelar">Descartar</button></div><small>Al confirmar se invalidan las verificaciones anteriores.</small>${cambios(prev.filas)}`:''}</div>`
+}
+function importar(){
+ return title('Importar cierre',`<div class="actions">Plantilla de esta versión ${links('todas')}</div>`)+(s.decision?'<div class="notice warn">Esta decisión está cerrada. Usa Nuevo ensayo para volver a importar.</div>':`<div class="split"><div class="stack">
+ <section class="card"><h2>Actualizar una o varias partidas</h2><p>Usa cantidades y costos acumulados al 15 de abril. La vista previa permite revisar el efecto en toda la obra antes de guardar.</p>
+ <label class="drop"><b>Arrastra archivos o selecciónalos aquí</b><small>CSV o XLSX · hasta 5 archivos y 200 filas por lote</small><span>Elegir archivos</span><input type="file" id="archivos" multiple accept=".csv,.xlsx"></label>
+ <div class="between"><span class="muted">${files.length?files.map(f=>esc(f.name)).join(' · '):'Esperando archivos'}</span><button id="validar" class="primary" ${files.length?'':'disabled'}>Validar y calcular →</button></div>
+ </section>${vista()}
+ <section class="card"><h3>Cómo preparar el archivo</h3><p class="txt">Incluye <b>partida_id</b> y al menos una medida. Cada partida aparece una sola vez en el lote. Los nuevos valores reemplazan a los vigentes. Una celda vacía conserva el valor anterior.</p>
+ ${row('avance','Cantidad acumulada validada') }${row('ac_clp','Costo directo real acumulado') }${row('etc_clp','Costo directo pendiente') }${row('dias_restantes','Días corridos · 0 vuelve a automático') }
+ <p class="muted">Opcionales · corte (2030-04-15), unidad y respaldo. Usa enteros sin separadores. Una hoja de Excel con valores, sin fórmulas. CSV con coma o punto y coma. Hasta 2 MB por archivo y 4 MB por lote. P165 se programa con la dotación.</p></section>
+ </div><section class="card"><h2>Archivos de prueba</h2><p class="txt">Descarga, edita y vuelve a subir. Los tres primeros archivos también se pueden cargar juntos.</p>
+ ${samples.map(([n,t])=>`<a class="sample" download href="/ejemplos/${n}"><b>↓ ${n}</b><small>${t}</small></a>`).join('')}
+ <div class="notice sp">¿Otra partida? Ve al catálogo y descarga solo la que elija el jurado.<div class="sp">${btn('partidas','Elegir partida','small')}</div></div>
+ </section></div>`)
+}
+function elegir(list){files=Array.from(list);prev=null;render()}
+async function analizar(){
+ if(!files.length||files.length>5||files.some(f=>f.size>2000000)||files.reduce((a,b)=>a+b.size,0)>4000000)throw Error('Selecciona hasta cinco archivos, máximo 2 MB por archivo y 4 MB por lote.');
+ const archivos=await Promise.all(files.map(f=>new Promise((ok,bad)=>{const rd=new FileReader();rd.onerror=()=>bad(Error('Error de lectura.'));rd.onload=()=>ok({nombre:f.name,base64:rd.result.split(',')[1]});rd.readAsDataURL(f)})));
+ prev=await api('previsualizar',{archivos});render();$('#preview').scrollIntoView({block:'start'})
+}
+
+function escenarios(){
+ const d=s.decision,t=s.reloj,ok=t==='inicio'&&rol==='jefatura'&&Object.keys(s.checks).length===4&&c.optima===c.id&&c.dias>0;
+ const q={personal:'¿Están disponibles las personas y los frentes paralelos?',material:'¿Se verificó la disponibilidad de placa en bodega?',fabrica:'¿Siguen vigentes la fabricación y el precio ofrecido?',facultad:'¿Hay presupuesto y autorización para comprometer el gasto?'};
+ const best=c.escenarios.find(e=>e.id===c.optima);
+ return title('Decisión de refuerzo',grupo())+`<div class="stack">
+ <div class="between"><b>${s.personas} personas disponibles en P165 · ${num(s.horas,1)} h/m²</b><span class="muted">Oferta simulada · vence el 16 abr a las 06:45</span></div>
+ <div class="three">${c.escenarios.map(e=>`<section class="card ${e.id===c.id?'bound':''}">
+ <div class="between"><h2>${e.id} · ${e.personas} personas</h2>${tag(e.disponible?(e.id===c.optima?'Menor costo':'Disponible'):'Falta dotación',!e.disponible)}</div>
+ <strong class="big">${money(e.utilidad)}</strong><small>Utilidad prevista · ${gap(e.atraso)}</small>
+ <div class="sp">${row('Entrega',date(e.entrega))}${row('Refuerzo',money(e.refuerzo))}${row('Extensión',money(e.extension))}${row('Meta al 18 abr',e.meta+' m²')}</div>
+ <div class="sp"><button data-n="${e.personas}" ${d||e.id===c.id?'disabled':''}>${e.id===c.id?'Selección actual':'Simular '+e.personas+' personas'}</button></div></section>`).join('')}</div>
+ ${c.optima!==c.id?`<div class="notice warn">Con la dotación indicada, ${best.id} cuesta ${money(best.utilidad-c.utilidad)} menos. La nueva ruta obliga a revisar el refuerzo antes de aprobar.</div>`:''}
+ ${ruta()}
+ <div class="cols"><section class="card"><div class="between"><h2>¿Se cumple la promesa?</h2>${tag(c.promesa,c.promesa!=='Respaldada')}</div>
+ <p>El compromiso es entregar el 31 de agosto. ${c.atraso?'El plazo calculado lo supera en '+c.atraso+' días.':'La proyección lo cumple bajo los supuestos seleccionados.'}</p>
+ ${row('Horas aprobadas de P165',num(c.hh,1))}${row('Rendimiento observado',num(c.obs,3)+' h/m²')}${row('Meta en tres turnos',c.meta+' m²')}${row('Al ritmo observado',num(c.revision,2)+' m²')}
+ <p class="txt">${c.revision<c.meta?'¿Qué cambiará en terreno para alcanzar la meta?':'Revisar el ritmo al próximo corte.'} El respaldo refleja condiciones verificadas en el ejercicio. No estima una probabilidad estadística.</p>
+ <button class="sp" id="tension">${stress?'Cerrar prueba':'Probar 8,5 h/m² sin guardar'}</button>
+ ${stress?`<div class="notice sp"><b>Prueba independiente · 8,5 h/m²</b>${stress.escenarios.map(e=>row(e.id+' · '+date(e.entrega),money(e.utilidad))).join('')}</div>`:''}</section>
+ <section class="card"><div class="between"><h2>Verificación de condiciones</h2>${tag(Object.keys(s.checks).length+' de 4')}</div><p class="muted">Respuestas simuladas. Bodega informa un faltante base de ${num(c.placa,3)} m² de placa. La reposición está incluida en el costo pendiente inicial.</p>
+ ${Object.entries(data.condiciones).map(([k,n])=>`<label class="task"><input type="checkbox" data-check="${k}" ${d||t!=='inicio'?'disabled':''} ${s.checks[k]?'checked':''}>${n}<small>${q[k]}</small></label>`).join('')}
+ </section></div>
+ <section class="card"><div class="between"><h2>Decisión de jefatura · ${c.id}</h2>${tag(t==='inicio'?'16 abr · 06:15':t==='vencida'?'Oferta vencida':'18 abr · 15:01',t!=='inicio')}</div>
+ ${d?`<p><b>${d.resultado==='aprobar'?'Aprobada':'Rechazada'}.</b> ${esc(d.motivo)}</p>
+ ${d.resultado==='aprobar'?`<div class="notice sp ${t==='sin_acta'?'warn':''}"><b>${t==='sin_acta'?'Alerta · falta el acta de avance. ':''}ADM-01 · verificar ${d.meta} m² el 18 abr a las 15:00.</b><p>Ahorro real por conciliar.</p>${t==='inicio'?'<button class="sp" data-action="sin_acta">Avanzar sin acta</button>':''}</div>`:'<p>Sin tarea asignada.</p>'}`:
+ `<div class="line sp"><label>Rol de prueba &nbsp;<select id="rol"><option value="consulta">Consulta</option><option value="jefatura" ${rol==='jefatura'?'selected':''}>Jefatura</option></select></label><small>Simulación local de permisos</small></div>
+ <textarea id="motivo" placeholder="Motivo de la decisión" maxlength="300" rows="2">${esc(motivo)}</textarea>
+ <div class="actions"><button data-action="aprobar" class="primary" ${ok?'':'disabled'}>Aprobar y asignar</button><button data-action="rechazar" ${rol==='jefatura'?'':'disabled'}>Rechazar</button><button data-action="vencer" ${t!=='inicio'?'disabled':''}>Simular vencimiento</button></div>
+ <p class="muted">Aprobación disponible para jefatura con motivo, cuatro verificaciones, oferta vigente y alternativa de menor costo para P165 abierta. Cambiar la dotación o el cierre invalida las verificaciones.</p>`}</section></div>`
+}
+function registro(){
+ return title('Bitácora de ensayos',tag('Versión '+data.version))+`<section class="card"><h2>Últimos eventos</h2><p class="muted">Hasta 30 registros · hora del servidor en UTC · el nuevo ensayo conserva el historial.</p>
+ ${data.historial.map(e=>`<div class="ledger sp"><div class="between"><b>v${e.version} · ${e.tipo}</b><small>${e.fecha} UTC</small></div>
+ ${e.detalle.motivo?`<p>${esc(e.detalle.motivo)}</p>`:''}
+ ${e.detalle.impacto?`<details><summary>Utilidad ${diff(e.detalle.impacto.utilidad)} · ${e.detalle.impacto.dias} días · ver detalle</summary>${impacto(e.detalle.impacto)}${e.detalle.filas?cambios(e.detalle.filas):''}</details>`:''}</div>`).join('')}</section>`
+}
+async function correr(f){
+ if(busy)return;
+ busy=true;
+ try{await f()}catch(e){aviso(e.message,true);if(data)render()}finally{busy=false}
+}
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest('button,[data-p]');
+ if(!el||!data||el.disabled)return;
+ correr(async()=>{
+  const {go:key,p,n,action:a}=el.dataset;
+  if(key)return go(key);
+  if(p){
+   const same=tab==='partidas',y=same?$('#lista').scrollTop:0;
+   sel=p;if(!same){find='';filter='todas';go('partidas')}else render();
+   $('#lista').scrollTop=y;
+   if(window.innerWidth<1011)$('article').scrollIntoView();return
+  }
+  if(n&&+n!==s.personas)return action('dotacion',{personas:+n});
+  if(el.id==='validar')return analizar();
+  if(el.id==='ensayar'){
+   const fields=Array.from(document.querySelectorAll('.ajuste input'));
+   const cod=el.dataset.id;
+   const chosen=fields.filter(t=>t.value.trim()!=='');
+   if(!chosen.length)throw Error('Escribe al menos un valor para simular.');
+   if(chosen.some(t=>!/^[0-9]{1,12}$/.test(t.value.trim())))throw Error('Usa enteros sin separadores.');
+   const csv=['partida_id',...chosen.map(t=>t.name),'respaldo'].join(';')+'\n'+[cod,...chosen.map(t=>t.value.trim()),'Escenario manual del jurado'].join(';');
+   files=[new File([csv],'Prueba_'+cod+'.csv',{type:'text/csv'})];prev=null;go('importar');await analizar();return
+  }
+  if(el.id==='cancelar')return elegir([]);
+  if(el.id==='aplicar'&&prev?.token){
+   const res=await api('aplicar',{token:prev.token});files=[];motivo='';tab='resumen';await cargar(res);window.scrollTo(0,0);aviso('Carga aplicada. Verifica la utilidad, el plazo y la ruta.');return
+  }
+  if(el.id==='reset'&&confirm('¿Volver al cierre original con 8 personas? El historial de ensayos se conserva.'))return action('reiniciar',{confirmar:'NUEVO_ENSAYO'});
+  if(el.id==='tension'){stress=stress?null:await api('tension');if(stress&&stress.version!==data.version){await cargar();throw Error('El cierre cambió. Vuelve a probar.')}render();return}
+  if(a)return action(a,{motivo,rol});
+ })
+});
+document.addEventListener('change',ev=>{
+ const el=ev.target;
+ if(el.id==='rol'){rol=el.value;render()}
+ if(el.dataset.check)correr(()=>action('validar',{clave:el.dataset.check,valor:el.checked}));
+});
+for(const e of ['dragover','drop'])document.addEventListener(e,ev=>ev.preventDefault());
+correr(()=>cargar());
+function formulario(r){
+ const field=(k,n,v)=>`<label>${n}<input type="text" inputmode="numeric" name="${k}" placeholder="${v}"></label>`;
+ return `<details class="ajuste" open><summary>Simular en pantalla</summary><small>Indica los nuevos totales. Deja en blanco lo que mantienes.</small>
+ <div class="cols">${r.duracion?field('avance','Avance',r.avance):''}${field('ac_clp','Costo real',r.ac)}${r.duracion?field('etc_clp','Costo pendiente',r.etc):''}${r.duracion&&r.id!=='P165'?field('dias_restantes','Días restantes',r.duracion):''}</div>
+ <button class="primary sp" id="ensayar" data-id="${r.id}">Calcular impacto →</button></details>`
+}

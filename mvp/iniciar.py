@@ -1,0 +1,41 @@
+"""Arranque local sin instalar dependencias."""
+import argparse,webbrowser,threading
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from servicio import preparar,responder,MAX
+class Local(BaseHTTPRequestHandler):
+    def ejecutar(self):
+        names=('localhost','127.0.0.1')
+        host=self.headers.get('Host','')
+        if host.split(':')[0] not in names or self.headers.get('Origin','http://'+host)!='http://'+host:
+            self.send_error(403);return
+        data=b''
+        if self.command=='POST':
+            if self.headers.get_content_type()!='application/json':self.send_error(415);return
+            n=int(self.headers.get('Content-Length',0))
+            if n<0 or n>MAX:self.send_error(413);return
+            data=self.rfile.read(n)
+        status,mime,body,file=responder(self.command,self.path,data)
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
+        if file:self.send_header('Content-Disposition','attachment; filename="'+file+'"')
+        self.end_headers();self.wfile.write(body)
+    do_GET=ejecutar
+    do_POST=ejecutar
+
+if __name__=='__main__':
+    args=argparse.ArgumentParser()
+    args.add_argument('--puerto',type=int,default=8765)
+    args.add_argument('--sin-navegador',action='store_true')
+    op=args.parse_args()
+    preparar()
+    serv=ThreadingHTTPServer(('127.0.0.1',op.puerto),Local)
+    url=f'http://127.0.0.1:{op.puerto}/'
+    print('OdinIA | '+url+' | Ctrl+C para salir.',flush=True)
+    if not op.sin_navegador:threading.Timer(.4,webbrowser.open,args=(url,)).start()
+    try:serv.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:serv.server_close()
