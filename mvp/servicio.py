@@ -6,6 +6,7 @@ from urllib.parse import parse_qs,urlsplit
 import archivo as archivo_doc
 import controller
 import documentos
+import semantica
 import gateway
 import gemelos
 import investigacion
@@ -135,6 +136,41 @@ def reservar(v, candidata, detalle):
         return token
 
 
+def extraer_hechos(b):
+    version, token = b.get("version"), b.get("token")
+    requiere(b.get("compartir_texto") is True, "Confirma el envío del texto a Flash.")
+    requiere(type(version) is int and isinstance(token,str), "Se requieren versión y token.")
+
+    def comprobar(con):
+        x = PREV.get(token)
+        requiere(x and x[2] is None and x[1]==version and time.monotonic()-x[0]<900
+                 and ultimo(con)[0]==version, "La vista previa cambió o venció. Vuelve a adjuntar.",409)
+        return x[3]
+
+    with LOCK, closing(sqlite3.connect(DB)) as con:
+        temporal = comprobar(con)
+    # Las llamadas externas ocurren sin bloqueos ni transacciones de SQLite.
+    try:
+        candidatos, descartados, registro = semantica.extraer(temporal)
+    except gateway.NoDisponible:
+        raise Falla(503,"Flash no está disponible. Puedes usar la extracción local.") from None
+    doc = archivo_doc.documento(temporal,temporal["corte"])
+    doc["hechos"].extend(candidatos)
+    with LOCK, closing(sqlite3.connect(DB)) as con:
+        con.execute("BEGIN")
+        comprobar(con)
+        semantica.completar(con,doc,panel)
+    prioridad = semantica.priorizar(doc,registro)
+    if prioridad:
+        for i in doc["investigaciones"]:
+            i["prioritario"] = [i["partida"],i["campo"]]==prioridad
+        doc["investigaciones"].sort(key=lambda i:not i["prioritario"])
+    with LOCK, closing(sqlite3.connect(DB)) as con:
+        comprobar(con)
+        nuevo = reservar(version,None,dict(temporal,candidatos=candidatos,prioridad=prioridad))
+    return dict(version=version, token=nuevo, propuesta=doc, descartados=descartados, llamadas=registro)
+
+
 def consulta(b, en_vivo=False):
     adjunto = None
     if "documento" in b:
@@ -146,7 +182,7 @@ def consulta(b, en_vivo=False):
                 raise ValueError("Confirma el envío del texto extraído a Flash.")
             adjunto = x[2:]
             if x[2] is None:
-                adjunto = (None, {k:v for k,v in x[3].items() if k != "nombre_local"})
+                adjunto = (None, {k:x[3][k] for k in ("tipo","fragmentos","corte")})
     return controller.consultar(DB, panel, b, en_vivo=en_vivo, adjunto=adjunto)
 
 
@@ -168,7 +204,7 @@ def guardar(url,b):
             requiere(x[2] is not None,'Las actas son solo de lectura.')
             _,_,s,det=x
             doc, fragmentos = archivo_doc.planilla(det["filas"])
-            doc["contrastes"] = archivo_doc.contrastar(doc, archivo_doc.listar(con,s["ronda"]))
+            semantica.completar(con,doc,panel)
             nueva = anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,dict(det,documento=doc))
             archivo_doc.guardar(con,nueva,s["ronda"],doc["corte"],fragmentos)
         elif url=='/api/accion' and b.get("accion")=="archivar":
@@ -181,7 +217,12 @@ def guardar(url,b):
             huella = archivo_doc.huella(doc["corte"],fragmentos)
             requiere(not con.execute("SELECT 1 FROM archivo WHERE ensayo=? AND huella=?",
                                      (s["ronda"],huella)).fetchone(), "El acta ya está archivada.")
-            doc["contrastes"] = archivo_doc.contrastar(doc, archivo_doc.listar(con,s["ronda"]))
+            candidatos = x[3].get("candidatos",[])
+            indices = b.get("seleccion",[])
+            requiere(isinstance(indices,list) and all(type(i) is int and 0<=i<len(candidatos) for i in indices)
+                     and len(indices)==len(set(indices)), "Selección semántica inválida.")
+            doc["hechos"].extend(candidatos[i] for i in indices)
+            semantica.completar(con,doc,panel,x[3].get("prioridad"))
             nueva = anotar(con,"Acta archivada",s,dict(documento=doc))
             archivo_doc.guardar(con,nueva,s["ronda"],doc["corte"],fragmentos,x[3]["nombre_local"])
         elif url=='/api/accion' and b.get('accion')=='investigar':
@@ -207,13 +248,15 @@ def responder(method,target,body=b''):
             requiere(len(body)<=MAX,'Lote demasiado grande. Usa hasta 4 MB en total.',413)
             b=json.loads(body)
             requiere(isinstance(b,dict),'Se espera un objeto JSON.')
+            if path=='/api/chat/extraer':
+                return jsonresp(extraer_hechos(b))
             if path=='/api/chat/documentos':
                 doc = documentos.extraer(b.get("archivo"))
                 with LOCK, closing(sqlite3.connect(DB)) as con:
                     v, estado = ultimo(con)
                     requiere(type(b.get("version")) is int and b["version"]==v, "El cierre cambió.",409)
                     propuesta = archivo_doc.documento(doc,b.get("corte",str(m.CUT)))
-                    propuesta["contrastes"] = archivo_doc.contrastar(propuesta,archivo_doc.listar(con,estado["ronda"]))
+                    semantica.completar(con,propuesta,panel)
                     temporal = dict(doc, nombre_local=b["archivo"]["nombre"][:150], corte=propuesta["corte"])
                     return jsonresp(dict(**doc, version=v, propuesta=propuesta, token=reservar(v,None,temporal)))
             if path=='/api/controller':

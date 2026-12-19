@@ -70,3 +70,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 #documentos .card,.fuenteDoc{overflow-wrap:anywhere;min-width:0}
 .fuenteDoc{background:var(--lite);padding:16px;border-radius:12px;border-left:3px solid var(--green)}
 .fuenteDoc strong{font-size:22px}.fuenteDoc p{margin:6px 0}.bandeja .line{margin:6px 0}
+.autoDoc,.propuestaFlash{background:white;border:1px solid var(--line);border-radius:10px;margin:9px 0;padding:12px}
+.autoDoc>div+div,.autoDoc p{margin-top:9px}.autoDoc small,.propuestaFlash small{display:block}
+.propuestaFlash{cursor:pointer}.propuestaFlash:has(input:checked){border-color:var(--green);background:var(--mint)}
+.bandeja:has(.propuestaFlash){max-height:40vh}

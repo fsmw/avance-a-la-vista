@@ -182,3 +182,10 @@ Cada línea UTF-8 contiene un objeto. Los fragmentos de red pueden cortar una l�
 - Tras confirmación humana, envía a `POST /api/accion` los campos `accion="archivar"`, `version`, `token` y `corte`. Solo se admite el token de un acta vigente del mismo corte. Se rechazan textos duplicados en la misma fecha y ensayo. Usa el panel devuelto para refrescar la versión.
 - `GET /api/archivo` devuelve `version`, `ensayo`, `campos` y `documentos` con texto local, hechos, contrastes y estado de verificación. No reenvíes esta respuesta al proveedor. En un contraste, `anterior` y `ref_anterior` identifican la fuente precedente y `ref` la del documento actual.
 - El chat puede emitir el evento `contraste` al cotejar un adjunto con la memoria verificada. La salida final puede contener `discrepancias`. Las referencias usan versión y fragmento, por ejemplo `v2 F1`. Los eventos de archivo invalidan las vistas previas como cualquier escritura del ensayo.
+
+## Extracción semántica opcional
+
+- Envía `POST /api/chat/extraer` con `version`, `token` de acta y `compartir_texto: true` tras obtener autorización para la operación. Flash recibe el corte y los fragmentos. Puede recibir una segunda solicitud de priorización con datos estructurados de las diferencias y los gemelos.
+- La respuesta contiene un nuevo `token` de vista previa, `version`, `llamadas`, `descartados` y `propuesta`. Muestra las citas originales por `ref`. Si falla la extracción, conserva la vista local. Ante 409 vuelve a adjuntar. La consulta no escribe en el cierre.
+- Al archivar usa el nuevo token y agrega `seleccion` con índices desde cero sobre la lista filtrada de hechos con `metodo="deepseek-flash"`. Omite el campo para descartar todas las sugerencias. El servidor valida los índices y reconstruye los hechos desde la vista temporal.
+- Cuando hay contrastes, `investigaciones` agrupa la evidencia de gemelos por partida y campo. La prioridad es opcional. Al guardar se recalculan los contrastes e informes con los hechos seleccionados. Los documentos anteriores siguen siendo legibles sin este campo.

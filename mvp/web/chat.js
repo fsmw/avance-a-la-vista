@@ -233,9 +233,13 @@ function prepararAdjunto(form,campo){
  ${Object.entries(a.fragmentos).map(([id,f])=>`<p><b>${id} · ${esc(f.origen)}</b> ${esc(f.texto)}</p>`).join('')}</details>
  <div class="line"><label>Fecha de referencia <input id="fechaDoc" type="date" value="${esc(a.propuesta.corte)}"></label>
  <button id="guardarDoc" class="small" type="button">Archivar evidencia</button></div>
- ${vistaHechos(a.propuesta)}
+ ${a.llamadas?`<small>Flash · ${a.propuesta.hechos.filter(h=>h.metodo).length} propuestas · ${a.descartados} descartadas. Marca solo los datos respaldados para archivarlos.</small>
+ <details><summary>Ver ejecución · ${a.llamadas.length} llamadas</summary>${a.llamadas.map((l,n)=>`<small>${n?'Priorización':'Extracción'} · ${esc(l.modelo)} · ${esc(l.tokens??'—')} tokens · ${esc(l.id??'—')}</small>`).join('')}</details>`:''}
+ ${vistaHechos(a.propuesta,a.fragmentos)}
  <small>Archivar conserva el texto local y proyecta hechos en GRAIL. No modifica los cálculos.</small>
- <label><input type="checkbox" id="aceptarTexto"> Enviar el texto extraído a Flash. Las citas se guardarán en este navegador.</label>`:
+ <label><input type="checkbox" id="aceptarTexto"> Enviar el texto a Flash para esta operación. Las citas del chat se guardan en este navegador.</label>
+ <button type="button" class="small" id="extraerDoc" disabled>Extraer e investigar con Flash</button>
+ <span id="avanceDoc" role="status"></span>`:
  `<div>${a.leidas} ${a.leidas===1?"fila":"filas"} · ${a.filas.length} ${a.filas.length===1?"partida modificada":"partidas modificadas"} · Sin aplicar</div>
  ${a.errores.map(e=>`<p class="bad">${esc(e.archivo)} · fila ${e.fila} · ${esc(e.detalle)}</p>`).join('')}
  ${a.impacto?`<details><summary>Revisar cambios · ${diff(a.impacto.utilidad)} CLP · ${num(a.impacto.dias)} días</summary>
@@ -249,11 +253,12 @@ function prepararAdjunto(form,campo){
    if(ev.target.value)cargarAdjunto(a.files,form,campo,ev.target.value);
   };
   guardar.onclick=async()=>{
-   if(espera||!confirm('¿Archivar el texto y sus referencias para el '+a.propuesta.corte+'? Se conservarán en el ensayo.'))return;
+   const seleccion=[...panel.querySelectorAll('[data-hecho]:checked')].map(el=>Number(el.dataset.hecho));
+   if(espera||!confirm('¿Archivar el texto, los hechos locales y '+seleccion.length+' propuestas de Flash para el '+a.propuesta.corte+'?'))return;
    const hilo=actual;
    guardar.disabled=enviar.disabled=true;
    try{
-    const res=await api('accion',{accion:'archivar',token:a.token,version:a.version,corte:a.propuesta.corte});
+    const res=await api('accion',{accion:'archivar',token:a.token,version:a.version,corte:a.propuesta.corte,seleccion});
     adjuntos.delete(hilo);
     if(tab==='chat'&&actual===hilo)tab='archivo';
     await cargar(res);aviso('Acta archivada · v'+res.version);
@@ -261,7 +266,33 @@ function prepararAdjunto(form,campo){
   };
  }
  const aceptar=$('#aceptarTexto');
- if(aceptar)aceptar.onchange=()=>{enviar.disabled=!aceptar.checked||!!espera};
+ if(aceptar){
+  const extraer=$('#extraerDoc'),estado=$('#avanceDoc');
+  aceptar.onchange=()=>{extraer.disabled=enviar.disabled=!aceptar.checked||!!espera};
+  extraer.onclick=async()=>{
+   if(espera||!aceptar.checked||a.procesando)return;
+   const hilo=actual;
+   a.procesando=true;
+   extraer.disabled=aceptar.disabled=enviar.disabled=guardar.disabled=true;
+   estado.textContent='Flash está leyendo el acta y contrastando diferencias con los gemelos…';
+   try{
+    const res=await api('chat/extraer',{version:a.version,token:a.token,compartir_texto:true});
+    Object.assign(a,res);
+   }catch(e){aviso(e.message,true)}
+   finally{
+    a.procesando=false;
+    if(actual===hilo&&tab==='chat'&&adjuntos.get(hilo)===a){
+     prepararAdjunto($('#escribir'),$('#escribir textarea'));
+     panel.scrollTop=0;
+    }
+   }
+  };
+  if(a.procesando){
+   extraer.disabled=aceptar.disabled=enviar.disabled=guardar.disabled=true;
+   estado.textContent='Extracción en curso…';
+  }
+ }
+
  const aplicar=$('#confirmarDoc');
  if(aplicar)aplicar.onclick=async()=>{
   if(espera||!confirm('¿Aplicar los cambios de '+a.filas.length+' partidas al cierre? Se invalidarán las verificaciones anteriores.'))return;
@@ -302,10 +333,22 @@ function medida(h){
  if(h.campo.endsWith('_clp'))return money(h.valor);
  return esc(h.valor);
 }
-function vistaHechos(d){
- const hechos=d.hechos.map(h=>`<div>${esc(h.ref)} · ${esc(h.partida)} · ${esc(magnitudes[h.campo])} · <b>${medida(h)}</b></div>`).join('');
+function revisionAutomatica(i){
+ if(!i)return '';
+ return `<div class="autoDoc"><div class="between"><b>Investigación automática · ${esc(magnitudes[i.campo])}</b>
+ ${i.prioritario?tag('Prioridad de Flash'):''}</div>
+ <small>Cierre v${i.version} · ${esc(i.corte)} · GRAIL al investigar · ${esc(i.memoria)}</small>
+ ${i.evidencias.map(e=>`<div><b>${esc(e.nombre)}</b> · ${esc(e.indicador)} · ${esc(e.valor)}
+ <small>${esc(e.fuente)} · ${esc(e.estado)}</small></div>`).join('')}
+ <p><b>Para jefatura</b> · ${esc(i.siguiente)}</p></div>`;
+}
+function vistaHechos(d,fragmentos){
+ let indice=0;
+ const hechos=d.hechos.map(h=>h.metodo?`<label class="propuestaFlash"><input type="checkbox" data-hecho="${indice++}">
+ <b>Flash · ${esc(h.partida)} · ${esc(magnitudes[h.campo])} · ${medida(h)}</b>
+ <small>${esc(h.ref)} · ${esc(fragmentos[h.ref].origen)} · «${esc(fragmentos[h.ref].texto)}»</small></label>`:`<div>${esc(h.ref)} · ${esc(h.partida)} · ${esc(magnitudes[h.campo])} · <b>${medida(h)}</b></div>`).join('');
  const alertas=d.contrastes.map(x=>`<div class="notice warn">Posible contradicción · ${esc(x.partida)} · ${esc(magnitudes[x.campo])} · v${x.anterior} (${medida({...x,valor:x.antes})}) frente a ${esc(x.ref)} (${medida({...x,valor:x.despues})})</div>`).join('');
- return (hechos||'<small>Sin datos comparables. Revisa que cada línea incluya la partida y la medida.</small>')+alertas;
+ return (hechos||'<small>Sin datos comparables. Revisa que cada línea incluya la partida y la medida.</small>')+alertas+(d.investigaciones||[]).map(revisionAutomatica).join('');
 }
 function archivo(){
  return title('Memoria documental',btn('chat','Adjuntar en el chat','primary'))+
@@ -317,7 +360,8 @@ async function leerArchivo(panel,intentos=0){
   if(!panel.isConnected)return;
   if(r.version!==data.version){await cargar();return}
   const docs=r.documentos;
-  const pares=docs.flatMap(d=>d.contrastes.map(x=>({d,x})));
+  const pares=docs.flatMap(d=>d.contrastes.map(x=>({d,x,informe:d.investigaciones?.find(i=>i.partida===x.partida&&i.campo===x.campo)}))
+  .sort((a,b)=>Number(!!b.informe?.prioritario)-Number(!!a.informe?.prioritario)));
   function fuente(d,ref,valor){
    const cita=d.fragmentos[ref];
    return `<div class="fuenteDoc"><strong>${valor}</strong><p>«${esc(cita.texto)}»</p>
@@ -328,14 +372,15 @@ async function leerArchivo(panel,intentos=0){
    ${tag(pendientes?'GRAIL · '+pendientes+' por sincronizar':docs.length?'GRAIL · Verificada':'Sin documentos',pendientes>0)}
    <button id="recargarArchivo" class="small">Actualizar</button></div>
    <p>Se comparan datos explícitos de la misma partida y fecha. Las diferencias requieren revisión humana.</p>
-   <details><summary>Cómo redactar un acta comparable</summary><p>Incluye el código en cada línea. Por ejemplo, «P165 · Dotación confirmada: 8 personas» o «P165 · Reposición de placa sin confirmar». Comprueba los datos detectados antes de archivar.</p></details></section>
-   ${pares.map(({d,x})=>`<section class="card"><div class="between"><h2>${esc(x.partida)} · ${esc(magnitudes[x.campo])}</h2>
+   <details><summary>Cómo redactar un acta comparable</summary><p>Incluye el código en cada línea. Por ejemplo, «P165 · Dotación confirmada: 8 personas» o «P165 · Reposición de placa sin confirmar». Comprueba los datos detectados antes de archivar. Para redacción libre, autoriza el envío y elige Extraer e investigar con Flash.</p></details></section>
+   ${pares.map(({d,x,informe})=>`<section class="card"><div class="between"><h2>${esc(x.partida)} · ${esc(magnitudes[x.campo])}</h2>
    ${tag('Posible contradicción · '+esc(d.corte),true)}</div><div class="cols sp">
    ${fuente(docs.find(a=>a.version===x.anterior),x.ref_anterior,medida({...x,valor:x.antes}))}
    ${fuente(d,x.ref,medida({...x,valor:x.despues}))}</div>
+   ${revisionAutomatica(informe)}
    <button class="small sp" data-contraste="${esc(x.partida)}">Investigar en el chat →</button></section>`).join('')}
    ${docs.map(d=>`<section class="card"><div class="between"><h2>v${d.version} · ${esc(d.nombre)}</h2>${tag(esc(d.corte))}</div>
-   ${d.hechos.map(h=>row(esc(h.ref+' · '+h.partida+' · '+magnitudes[h.campo]),medida(h))).join('')||'<p>Sin datos comparables.</p>'}
+   ${d.hechos.map(h=>row(esc((h.metodo?'Flash · ':'')+h.ref+' · '+h.partida+' · '+magnitudes[h.campo]),medida(h))).join('')||'<p>Sin datos comparables.</p>'}
    <details><summary>Ver referencias originales</summary>${Object.entries(d.fragmentos).map(([k,f])=>`<p><b>${esc(k)} · ${esc(f.origen)}</b> · ${esc(f.texto)}</p>`).join('')}</details></section>`).join('')}`;
   $('#recargarArchivo').onclick=()=>leerArchivo(panel);
   panel.querySelectorAll('[data-contraste]').forEach(b=>b.onclick=()=>{

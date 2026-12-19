@@ -40,6 +40,10 @@ def tension():return send('GET','/api/tension')
 def plantilla(partida:str='todas',formato:str='xlsx'):
     from urllib.parse import urlencode
     return send('GET','/api/plantilla?'+urlencode(dict(partida=partida,formato=formato)))
+@app.post('/api/chat/extraer')
+def extraer(datos:dict):
+    import json
+    return send('POST','/api/chat/extraer',json.dumps(datos).encode())
 @app.post('/api/chat/documentos')
 @app.post('/api/previsualizar')
 @app.post('/api/aplicar')
