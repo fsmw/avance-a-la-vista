@@ -48,7 +48,7 @@ Este plan sustituye las asignaciones de documentos y ramas anteriores. WhatsApp 
 El MVP local usa Python y SQLite. El jurado puede rectificar una partida, previsualizar un lote CSV/XLSX y confirmar o descartar el cambio. La referencia sintética DEMO-01 con ocho personas proyecta una utilidad de $43.926.426 CLP y entrega el 4 de septiembre de 2030.
 
 - El motor calcula costos, ruta crítica y escenarios. La aplicación conserva las rectificaciones y decisiones por versión. La jefatura autoriza cada acción.
-- GRAIL será la capa central de conocimiento para agentes y gemelos digitales. Vinculará antecedentes, evidencias y decisiones con la obra, partida y versión del cierre.
+- GRAIL registra los eventos del ensayo y sus partidas críticas o rectificadas por versión. Será la capa central de conocimiento para agentes y gemelos digitales.
 - Los modelos se conectarán mediante una API compatible con OpenAI `/v1`, con proveedor, URL base y modelo configurables. Explicarán los cálculos y citarán fuentes. El MVP de referencia funciona localmente con reglas.
 - El despliegue previsto es un VPS Ubuntu con respaldo local. El servidor de demostración debe permanecer en localhost.
 
@@ -61,3 +61,7 @@ Mantén los archivos de obra, ejemplos de carga, ZIP, bases SQLite, memoria loca
 **OdinIA usará aprendizaje supervisado para generar el índice de confiabilidad.** La primera versión estimará, en una escala de 0 a 100, la probabilidad de que el alcance prometido se acepte a más tardar en la fecha comprometida. Se evalúa una promesa concreta con los antecedentes disponibles al emitirla. El índice es independiente de la utilidad conservada y de la evaluación de las personas.
 
 Comenzaremos con compromisos y resultados sintéticos para probar el entrenamiento y la calibración. La demo distinguirá estos experimentos de las reglas de factibilidad. Solo publicaremos probabilidades operativas después de validarlas con cierres reales independientes.
+
+## Ejecutar el MVP con GRAIL
+
+Sigue la [guía local del MVP](mvp/README.md) para instalar los datos privados y arrancar `iniciar.py --grail`. En **Bitácora** puedes consultar las observaciones verificadas del ensayo actual. La [arquitectura](docs/ARQUITECTURA.md) describe las siguientes etapas de integración.

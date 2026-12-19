@@ -3,6 +3,7 @@ from pathlib import Path
 import os,sqlite3,json,secrets,time,threading,mimetypes
 from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
+import memoria
 import motor as m
 import ingesta as g
 
@@ -22,10 +23,13 @@ def requiere(cond,texto,codigo=422):
 def preparar():
     with closing(sqlite3.connect(DB)) as con,con:
         con.execute('CREATE TABLE IF NOT EXISTS eventos(version INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT DEFAULT CURRENT_TIMESTAMP, tipo TEXT, estado TEXT, detalle TEXT)')
+        con.execute('BEGIN IMMEDIATE')
+        memoria.preparar(con)
         if not con.execute('SELECT 1 FROM eventos LIMIT 1').fetchone():
             anotar(con,'Cierre original',m.inicial(),{})
 def anotar(con,tipo,state,detalle):
-    con.execute('INSERT INTO eventos(tipo,estado,detalle) VALUES(?,?,?)',(tipo,json.dumps(state),json.dumps(detalle)))
+    cursor=con.execute('INSERT INTO eventos(tipo,estado,detalle) VALUES(?,?,?)',(tipo,json.dumps(state),json.dumps(detalle)))
+    memoria.encolar(con,cursor.lastrowid,state,detalle)
 def ultimo(con):
     v,s=con.execute('SELECT version,estado FROM eventos ORDER BY version DESC LIMIT 1').fetchone()
     return v,json.loads(s)
@@ -116,6 +120,10 @@ def responder(method,target,body=b''):
             b=json.loads(body)
             requiere(isinstance(b,dict),'Se espera un objeto JSON.')
             return jsonresp(guardar(path,b))
+        if path=='/api/memoria':
+            with closing(sqlite3.connect(DB)) as con:
+                con.execute('BEGIN')
+                return jsonresp(memoria.consultar(con))
         if path=='/api/estado':
             with closing(sqlite3.connect(DB)) as con:
                 con.execute('BEGIN')

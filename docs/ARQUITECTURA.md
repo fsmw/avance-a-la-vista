@@ -1,6 +1,6 @@
 # OdinIA · Arquitectura de conocimiento y control de obra
 
-Propuesta para el MVP 0.2 del PR #2. La prueba de memoria se ejecuta de forma independiente. El MVP todavía no sincroniza eventos con GRAIL.
+El MVP 0.2 sincroniza eventos confirmados con GRAIL mediante el [proyector local](../mvp/README.md#memoria-de-obra-con-grail). El contexto por rol, los gemelos y la generación con proveedores externos siguen en diseño.
 
 ## Decisión
 
