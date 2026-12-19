@@ -76,6 +76,8 @@ def diagnostico(rol, panel, f):
             if s["decision"] and s["decision"]["resultado"] == "aprobar":
                 tarea = ("Falta el acta. " if s["reloj"] == "sin_acta" else "") + (
                     f"ADM-01 debe verificar {s['decision']['meta']} m² el 18 de abril.")
+            if s.get("control"):
+                tarea = f"Acta registrada por {s['control']['avance']} m². Concilia el costo final."
         return datos, tarea, "Cierre de costos, OC y ofertas"
     if rol == "terreno":
         datos = [("Avance aceptado", f"{f['avance']} de {f['total']} {f['unidad']}"),

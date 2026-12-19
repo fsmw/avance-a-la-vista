@@ -18,6 +18,11 @@ def observacion(version, ensayo, fecha, tipo, resumen):
     entidades = [dict(name=evento, type="EVENTO", description=tipo)]
     enlaces = []
     partidas = set(r["criticas"] + r["partidas"])
+    if "investigacion" in r:
+        ciclo = f"INVESTIGACION_H05_{ensayo}"
+        entidades.append(dict(name=ciclo, type="INVESTIGACION", description="Seguimiento del hito H05"))
+        enlaces.append(dict(source=ciclo, target=evento, relationship_type="EVALUADA_EN",
+                            description=r["investigacion"]["fase"]))
     if "gemelo" in r:
         reporte = r["gemelo"]
         partidas.add(reporte["partida"])

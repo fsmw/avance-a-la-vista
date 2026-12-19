@@ -120,3 +120,19 @@ Para registrar una respuesta simulada utiliza `POST /api/accion` con la versión
 ```
 
 Se admiten `si`, `no` y `desconocido`. Cada respuesta incrementa la versión y se encola para GRAIL. Un cruce de funciones devuelve 403, una versión obsoleta o un refuerzo cerrado devuelve 409 y una respuesta inválida devuelve 422. El rol declarado representa una simulación, sin control de identidad.
+
+## Investigación proactiva
+
+Lee `investigacion` en el panel completo. Presenta `fase`, `alertas`, `recomendacion` y `tareas`. Usa la `partida` del caso y el `rol` y la `clave` de cada tarea. Envía una respuesta por vez a `POST /api/accion` con la versión vigente y reconstruye la vista desde la respuesta. Las versiones de estos ejemplos son ilustrativas.
+
+```json
+{"version":1,"accion":"investigar","gemelo":"terreno","partida":"P165","clave":"capacidad","respuesta":"si","referencia":"Cuadrilla 02 disponible"}
+```
+
+Para `capacidad` y `ruta`, admite `si`, `no` o `desconocido`. Explicita en la interfaz que confirmar capacidad también cambia la simulación a la dotación propuesta. Para los cuatro respaldos ordinarios utiliza `responder_gemelo`. Tras aprobar, la tarea `acta` recibe el avance acumulado en m² enteros entre el cierre y el total de P165.
+
+```json
+{"version":6,"accion":"investigar","gemelo":"administracion","partida":"P165","clave":"acta","avance":268,"referencia":"ACTA-18"}
+```
+
+Si recibes HTTP 409, vuelve a leer el panel antes de responder. Una tarea de investigación inexistente o de otra partida o rol devuelve HTTP 422. Los roles se simulan y carecen de autenticación.
