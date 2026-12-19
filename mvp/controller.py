@@ -4,6 +4,7 @@ import sqlite3
 
 import autonomia
 import agente_chat
+import documentos
 import gateway
 import gemelos
 import memoria
@@ -116,7 +117,7 @@ def responder_tema(tema, panel, recuerdos, partida):
     return dict(tema=tema, texto=texto, fuente=fuente)
 
 
-def consultar(db, panel_fn, b, *, en_vivo=False):
+def consultar(db, panel_fn, b, *, en_vivo=False, adjunto=None):
     proveedor = b.get("proveedor", "reglas")
     if not isinstance(proveedor, str):
         raise ValueError("Proveedor inválido.")
@@ -135,7 +136,10 @@ def consultar(db, panel_fn, b, *, en_vivo=False):
 
     if b.get("modo") == "chat":
         ejecutar = agente_chat.ejecutar if en_vivo else agente_chat.conversar
-        return ejecutar(panel, recuerdos, b, vigente)
+        doc = None
+        if adjunto:
+            panel, doc = documentos.preparar(panel, adjunto)
+        return ejecutar(panel, recuerdos, b, vigente, doc)
     if b.get("modo") == "investigar":
         resultado = autonomia.investigar(panel, recuerdos, proveedor, vigente)
         vigente()

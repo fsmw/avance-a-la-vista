@@ -63,3 +63,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 .actividad time{font:12px Mono,monospace;color:var(--dim);white-space:nowrap}.actividad .row{flex-wrap:wrap}
 @media(max-width:760px){.atajosChat{display:none}.actividad{padding:10px}.actividad li{padding-left:11px}.actividad time{font-size:10px}}
 .actividad li details{padding:0}.actividad summary small{margin-left:6px;font-weight:normal;color:var(--dim)}
+.bandeja{margin:0 4%;padding:10px 14px;max-height:24vh;overflow:auto;border-radius:12px;border:1px solid #b5d5ce;background:#f1faf7;font-size:14px;overflow-wrap:anywhere}
+.bandeja details{padding:5px 0}.bandeja .between b{flex:1;min-width:0}.bandeja label{display:block}
+.conversacion.arrastre{outline:3px dashed var(--green);outline-offset:-5px}
+@media(max-width:760px){#adjuntar span{display:none}#adjuntar{padding:8px}.bandeja{margin:0 6px}}

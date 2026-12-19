@@ -174,9 +174,12 @@ function importar(){
  </section></div>`)
 }
 function elegir(list){files=Array.from(list);prev=null;render()}
-async function analizar(){
+async function codificarArchivos(files){
  if(!files.length||files.length>5||files.some(f=>f.size>2000000)||files.reduce((a,b)=>a+b.size,0)>4000000)throw Error('Selecciona hasta cinco archivos, máximo 2 MB por archivo y 4 MB por lote.');
- const archivos=await Promise.all(files.map(f=>new Promise((ok,bad)=>{const rd=new FileReader();rd.onerror=()=>bad(Error('Error de lectura.'));rd.onload=()=>ok({nombre:f.name,base64:rd.result.split(',')[1]});rd.readAsDataURL(f)})));
+ return Promise.all(files.map(f=>new Promise((ok,bad)=>{const rd=new FileReader();rd.onerror=()=>bad(Error('Error de lectura.'));rd.onload=()=>ok({nombre:f.name,base64:rd.result.split(',')[1]});rd.readAsDataURL(f)})));
+}
+async function analizar(){
+ const archivos=await codificarArchivos(files);
  prev=await api('previsualizar',{archivos});render();$('#preview').scrollIntoView({block:'start'})
 }
 

@@ -169,3 +169,9 @@ Cada línea UTF-8 contiene un objeto. Los fragmentos de red pueden cortar una l�
 - `verificacion` inicia el control y `correccion` informa un reintento.
 - `resultado` entrega la respuesta verificada. El navegador registra el fin en la cronología y guarda el resultado por separado.
 - `error` cierra el flujo con `codigo` y `error`. Tras abrir la transmisión HTTP 200, comprueba el evento terminal. Ante código 409 actualiza el cierre. Una desconexión sin resultado implica una consulta incompleta.
+
+## Adjuntos del chat
+
+1. Para una planilla usa `POST /api/previsualizar` y conserva el token solo en memoria. Si hay errores o ninguna diferencia no hay token. Para un acta usa `POST /api/chat/documentos` con `version` y `archivo` que contiene `nombre` y `base64` sin prefijo. Se devuelven `tipo`, `fragmentos`, `version` y `token`. Muestra los fragmentos antes de solicitar el envío externo.
+2. Incluye el token en el campo `documento` de `POST /api/chat/eventos` o `POST /api/controller` en modo chat. Para actas también se exige `compartir_texto: true` por consulta. El evento `documento` identifica la clase y la cantidad de referencias. La respuesta incluye `citas` con identificador, origen y texto resueltos localmente. El identificador F se refiere al fragmento de la vista previa. En lotes las planillas se numeran por orden de aparición de archivos con cambios.
+3. Aplica una propuesta de planilla únicamente tras confirmación explícita mediante `POST /api/aplicar` con la versión original y el token. Los tokens de texto no admiten esta operación. Ante 409 actualiza el cierre y solicita un adjunto nuevo. No almacenes ni exportes tokens.
