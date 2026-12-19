@@ -28,6 +28,8 @@ async def eventos(request:Request):
 def consulta(datos:dict):
     import json
     return send('POST','/api/controller',json.dumps(datos).encode())
+@app.get('/api/archivo')
+def archivo():return send('GET','/api/archivo')
 @app.get('/api/memoria')
 def memoria():return send('GET','/api/memoria')
 @app.get('/api/estado')

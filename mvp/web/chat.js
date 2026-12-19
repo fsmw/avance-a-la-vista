@@ -16,6 +16,8 @@ function burbuja(turno){
  ${turno.documento?`<div class="sp">${tag(turno.impacto?'Vista previa · sin aplicar al analizar':'Documento · solo lectura',true)}</div>`:''}
  <p>${esc(r.texto)}</p>
  ${turno.impacto?`<div class="notice ${turno.impacto.utilidad<0?'warn':''}"><b>Impacto del archivo · ${diff(turno.impacto.utilidad)} CLP</b><p>Entrega ${esc(turno.impacto.antes.entrega)} → ${esc(turno.impacto.despues.entrega)} · ${num(turno.impacto.dias)} días de variación</p></div>`:''}
+ ${r.discrepancias?.length?`<div class="notice warn sp"><b>Discrepancias documentales · revisar con jefatura</b>
+ ${r.discrepancias.map(x=>`<p>${esc(x)}</p>`).join('')}${btn('archivo','Ver fuentes originales','small sp')}</div>`:''}
  ${r.citas?.length?`<details class="traza" open><summary>Referencias del documento</summary>${r.citas.map(x=>`<p><b>${esc(x.id)} · ${esc(x.origen)}</b> · ${esc(x.texto)}</p>`).join('')}</details>`:''}
  ${o?`<div class="cuenta"><div class="between"><b>Beneficio neto proyectado</b>${tag('Cálculo coincidente')}</div>
  <strong>${money(o.deepseek)}</strong>
@@ -39,7 +41,7 @@ function chat(){
  'Consulta los cuatro gemelos y GRAIL. ¿Qué falta confirmar?', '¿Qué partidas controlan la entrega de H05?'];
  return `<div class="dialogo"><aside><button id="nuevoChat" class="primary">＋ Nueva conversación</button>
  <div class="atajosChat"><div class="over">Obra en curso</div>
- ${btn('resumen','Resumen del cierre')}${btn('controller','Investigación de H05')}${btn('gemelos','Gemelos digitales')}</div>
+ ${btn('archivo','Memoria documental')}${btn('resumen','Resumen del cierre')}${btn('controller','Investigación de H05')}${btn('gemelos','Gemelos digitales')}</div>
  <div class="over sp">Historial del ensayo</div>
  ${lista.map((h,i)=>`<button class="hilo ${h===actual?'elegido':''}" data-hilo="${i}">${esc(h.turnos[0]?.pregunta||'Consulta en curso')}</button>`).join('')||'<small>Las conversaciones se guardan en este navegador.</small>'}
  </aside><section class="conversacion">
@@ -134,6 +136,7 @@ function actividad(eventos,abierta=false){
  if(!eventos?.length)return '';
  const items=eventos.map(e=>{
   const nombres={
+   contraste:'Comparación con GRAIL · '+e.cantidad+' diferencias',
    documento:'Adjunto · '+e.fragmentos+' referencias · '+(e.clase==='texto'?'lectura':'simulación sin aplicar'),
    cierre:'Cierre v'+e.version+' · ensayo '+e.ensayo,
    consulta:'Consultando a DeepSeek Flash · ronda '+e.ronda,
@@ -228,6 +231,10 @@ function prepararAdjunto(form,campo){
  a.cargando?'Leyendo y validando en el servidor local…':
  a.tipo==='texto'?`<details><summary>Revisar texto extraído · ${Object.keys(a.fragmentos).length} referencias</summary>
  ${Object.entries(a.fragmentos).map(([id,f])=>`<p><b>${id} · ${esc(f.origen)}</b> ${esc(f.texto)}</p>`).join('')}</details>
+ <div class="line"><label>Fecha de referencia <input id="fechaDoc" type="date" value="${esc(a.propuesta.corte)}"></label>
+ <button id="guardarDoc" class="small" type="button">Archivar evidencia</button></div>
+ ${vistaHechos(a.propuesta)}
+ <small>Archivar conserva el texto local y proyecta hechos en GRAIL. No modifica los cálculos.</small>
  <label><input type="checkbox" id="aceptarTexto"> Enviar el texto extraído a Flash. Las citas se guardarán en este navegador.</label>`:
  `<div>${a.leidas} ${a.leidas===1?"fila":"filas"} · ${a.filas.length} ${a.filas.length===1?"partida modificada":"partidas modificadas"} · Sin aplicar</div>
  ${a.errores.map(e=>`<p class="bad">${esc(e.archivo)} · fila ${e.fila} · ${esc(e.detalle)}</p>`).join('')}
@@ -236,6 +243,23 @@ function prepararAdjunto(form,campo){
  ${a.avisos.map(x=>`<p>${esc(x)}</p>`).join('')}
  ${a.analizado?`<button class="small" id="confirmarDoc">Aplicar al cierre…</button>`:'<small>Flash recibe medidas y cambios. Los respaldos libres permanecen en el servidor.</small>'}`}</div>`;
  $('#quitarDoc').onclick=()=>{adjuntos.delete(actual);archivo.value='';prepararAdjunto(form,campo)};
+ const guardar=$('#guardarDoc');
+ if(guardar){
+  $('#fechaDoc').onchange=ev=>{
+   if(ev.target.value)cargarAdjunto(a.files,form,campo,ev.target.value);
+  };
+  guardar.onclick=async()=>{
+   if(espera||!confirm('¿Archivar el texto y sus referencias para el '+a.propuesta.corte+'? Se conservarán en el ensayo.'))return;
+   const hilo=actual;
+   guardar.disabled=enviar.disabled=true;
+   try{
+    const res=await api('accion',{accion:'archivar',token:a.token,version:a.version,corte:a.propuesta.corte});
+    adjuntos.delete(hilo);
+    if(tab==='chat'&&actual===hilo)tab='archivo';
+    await cargar(res);aviso('Acta archivada · v'+res.version);
+   }catch(e){aviso(e.message,true);guardar.disabled=false}
+  };
+ }
  const aceptar=$('#aceptarTexto');
  if(aceptar)aceptar.onchange=()=>{enviar.disabled=!aceptar.checked||!!espera};
  const aplicar=$('#confirmarDoc');
@@ -253,19 +277,73 @@ function prepararAdjunto(form,campo){
   }
  };
 }
-async function cargarAdjunto(files,form,campo){
+async function cargarAdjunto(files,form,campo,corte=c.corte){
  if(!files.length||espera)return;
  if(!actual)actual={ensayo:s.ronda,turnos:[]};
  const hilo=actual;
- const a={nombre:files.map(f=>f.name).join(' · '),version:data.version,cargando:true};
+ const a={files,nombre:files.map(f=>f.name).join(' · '),version:data.version,cargando:true};
  adjuntos.set(hilo,a);prepararAdjunto(form,campo);
  try{
   const archivos=await codificarArchivos(files);
   const tabla=files.every(f=>/\.(csv|xlsx)$/i.test(f.name));
   if(!tabla&&(files.length!==1||!(/\.(txt|docx|pdf)$/i.test(files[0].name))))throw Error('Adjunta una sola acta PDF, DOCX o TXT, o un lote de hasta cinco CSV y XLSX.');
-  const r=tabla?await api('previsualizar',{archivos,version:a.version}):await api('chat/documentos',{archivo:archivos[0],version:a.version});
+  const r=tabla?await api('previsualizar',{archivos,version:a.version}):await api('chat/documentos',{archivo:archivos[0],version:a.version,corte});
   Object.assign(a,r);
  }catch(e){a.error=e.message}
  a.cargando=false;
  if(actual===hilo&&tab==='chat'&&adjuntos.get(hilo)===a)prepararAdjunto($('#escribir'),$('#escribir textarea'));
+}
+
+const magnitudes={personal:'Dotación confirmada',avance:'Avance aceptado',placa:'Reposición de placa',
+ dias_restantes:'Días restantes',ac_clp:'Costo real',etc_clp:'Costo pendiente'};
+function medida(h){
+ if(h.campo==='personal')return num(h.valor)+' personas';
+ if(h.campo==='avance')return num(h.valor)+' '+(c.partidas.find(p=>p.id===h.partida)?.unidad||'');
+ if(h.campo.endsWith('_clp'))return money(h.valor);
+ return esc(h.valor);
+}
+function vistaHechos(d){
+ const hechos=d.hechos.map(h=>`<div>${esc(h.ref)} · ${esc(h.partida)} · ${esc(magnitudes[h.campo])} · <b>${medida(h)}</b></div>`).join('');
+ const alertas=d.contrastes.map(x=>`<div class="notice warn">Posible contradicción · ${esc(x.partida)} · ${esc(magnitudes[x.campo])} · v${x.anterior} (${medida({...x,valor:x.antes})}) frente a ${esc(x.ref)} (${medida({...x,valor:x.despues})})</div>`).join('');
+ return (hechos||'<small>Sin datos comparables. Revisa que cada línea incluya la partida y la medida.</small>')+alertas;
+}
+function archivo(){
+ return title('Memoria documental',btn('chat','Adjuntar en el chat','primary'))+
+ `<div id="documentos" class="stack" aria-live="polite">Consultando archivo…</div>`;
+}
+async function leerArchivo(panel,intentos=0){
+ try{
+  const r=await api('archivo');
+  if(!panel.isConnected)return;
+  if(r.version!==data.version){await cargar();return}
+  const docs=r.documentos;
+  const pares=docs.flatMap(d=>d.contrastes.map(x=>({d,x})));
+  function fuente(d,ref,valor){
+   const cita=d.fragmentos[ref];
+   return `<div class="fuenteDoc"><strong>${valor}</strong><p>«${esc(cita.texto)}»</p>
+    <small>v${d.version} · ${esc(d.nombre)} · ${esc(ref)} · ${esc(cita.origen)}</small></div>`;
+  }
+  const pendientes=docs.filter(d=>!d.verificado).length;
+  panel.innerHTML=`<section class="card"><div class="between"><h2>Ensayo ${r.ensayo} · ${docs.length} documentos</h2>
+   ${tag(pendientes?'GRAIL · '+pendientes+' por sincronizar':docs.length?'GRAIL · Verificada':'Sin documentos',pendientes>0)}
+   <button id="recargarArchivo" class="small">Actualizar</button></div>
+   <p>Se comparan datos explícitos de la misma partida y fecha. Las diferencias requieren revisión humana.</p>
+   <details><summary>Cómo redactar un acta comparable</summary><p>Incluye el código en cada línea. Por ejemplo, «P165 · Dotación confirmada: 8 personas» o «P165 · Reposición de placa sin confirmar». Comprueba los datos detectados antes de archivar.</p></details></section>
+   ${pares.map(({d,x})=>`<section class="card"><div class="between"><h2>${esc(x.partida)} · ${esc(magnitudes[x.campo])}</h2>
+   ${tag('Posible contradicción · '+esc(d.corte),true)}</div><div class="cols sp">
+   ${fuente(docs.find(a=>a.version===x.anterior),x.ref_anterior,medida({...x,valor:x.antes}))}
+   ${fuente(d,x.ref,medida({...x,valor:x.despues}))}</div>
+   <button class="small sp" data-contraste="${esc(x.partida)}">Investigar en el chat →</button></section>`).join('')}
+   ${docs.map(d=>`<section class="card"><div class="between"><h2>v${d.version} · ${esc(d.nombre)}</h2>${tag(esc(d.corte))}</div>
+   ${d.hechos.map(h=>row(esc(h.ref+' · '+h.partida+' · '+magnitudes[h.campo]),medida(h))).join('')||'<p>Sin datos comparables.</p>'}
+   <details><summary>Ver referencias originales</summary>${Object.entries(d.fragmentos).map(([k,f])=>`<p><b>${esc(k)} · ${esc(f.origen)}</b> · ${esc(f.texto)}</p>`).join('')}</details></section>`).join('')}`;
+  $('#recargarArchivo').onclick=()=>leerArchivo(panel);
+  panel.querySelectorAll('[data-contraste]').forEach(b=>b.onclick=()=>{
+   actual={ensayo:s.ronda,turnos:[]};go('chat');
+   const campo=$('#escribir textarea');
+   campo.value='Consulta GRAIL. ¿Qué contradicciones documentales hay en '+b.dataset.contraste+' y qué debe verificar jefatura?';
+   campo.focus();
+  });
+  if(pendientes&&intentos<8)setTimeout(()=>{if(panel.isConnected&&!panel.querySelector('details[open]'))leerArchivo(panel,intentos+1)},4000);
+ }catch(e){if(panel.isConnected)panel.textContent=e.message}
 }

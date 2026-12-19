@@ -67,3 +67,6 @@ table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{p
 .bandeja details{padding:5px 0}.bandeja .between b{flex:1;min-width:0}.bandeja label{display:block}
 .conversacion.arrastre{outline:3px dashed var(--green);outline-offset:-5px}
 @media(max-width:760px){#adjuntar span{display:none}#adjuntar{padding:8px}.bandeja{margin:0 6px}}
+#documentos .card,.fuenteDoc{overflow-wrap:anywhere;min-width:0}
+.fuenteDoc{background:var(--lite);padding:16px;border-radius:12px;border-left:3px solid var(--green)}
+.fuenteDoc strong{font-size:22px}.fuenteDoc p{margin:6px 0}.bandeja .line{margin:6px 0}

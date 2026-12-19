@@ -3,6 +3,7 @@ from pathlib import Path
 import os,sqlite3,json,secrets,time,threading,mimetypes
 from contextlib import closing
 from urllib.parse import parse_qs,urlsplit
+import archivo as archivo_doc
 import controller
 import documentos
 import gateway
@@ -30,6 +31,7 @@ def preparar():
     with closing(sqlite3.connect(DB)) as con,con:
         con.execute('CREATE TABLE IF NOT EXISTS eventos(version INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT DEFAULT CURRENT_TIMESTAMP, tipo TEXT, estado TEXT, detalle TEXT)')
         con.execute('BEGIN IMMEDIATE')
+        archivo_doc.preparar(con)
         memoria.preparar(con)
         promesas.preparar(con)
         if not con.execute('SELECT 1 FROM eventos LIMIT 1').fetchone():
@@ -143,6 +145,8 @@ def consulta(b, en_vivo=False):
             if x[2] is None and b.get("compartir_texto") is not True:
                 raise ValueError("Confirma el envío del texto extraído a Flash.")
             adjunto = x[2:]
+            if x[2] is None:
+                adjunto = (None, {k:v for k,v in x[3].items() if k != "nombre_local"})
     return controller.consultar(DB, panel, b, en_vivo=en_vivo, adjunto=adjunto)
 
 
@@ -163,7 +167,23 @@ def guardar(url,b):
             requiere(x and time.monotonic()-x[0]<900 and x[1]==v,'Previsualización vencida. Vuelve a validar.',409)
             requiere(x[2] is not None,'Las actas son solo de lectura.')
             _,_,s,det=x
-            anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,det)
+            doc, fragmentos = archivo_doc.planilla(det["filas"])
+            doc["contrastes"] = archivo_doc.contrastar(doc, archivo_doc.listar(con,s["ronda"]))
+            nueva = anotar(con,'Importación · '+str(len(det['filas']))+' partidas',s,dict(det,documento=doc))
+            archivo_doc.guardar(con,nueva,s["ronda"],doc["corte"],fragmentos)
+        elif url=='/api/accion' and b.get("accion")=="archivar":
+            x=PREV.get(str(b.get("token")))
+            requiere(x and x[2] is None and time.monotonic()-x[0]<900 and x[1]==v,
+                     "Acta vencida o inválida. Vuelve a adjuntar.",409)
+            fragmentos = x[3]["fragmentos"]
+            requiere(b.get("corte")==x[3]["corte"], "Revisa la vista previa para esta fecha.")
+            doc = archivo_doc.documento(x[3], b.get("corte"))
+            huella = archivo_doc.huella(doc["corte"],fragmentos)
+            requiere(not con.execute("SELECT 1 FROM archivo WHERE ensayo=? AND huella=?",
+                                     (s["ronda"],huella)).fetchone(), "El acta ya está archivada.")
+            doc["contrastes"] = archivo_doc.contrastar(doc, archivo_doc.listar(con,s["ronda"]))
+            nueva = anotar(con,"Acta archivada",s,dict(documento=doc))
+            archivo_doc.guardar(con,nueva,s["ronda"],doc["corte"],fragmentos,x[3]["nombre_local"])
         elif url=='/api/accion' and b.get('accion')=='investigar':
             nombre,s,det=investigacion.responder(s,b,panel(con)['investigacion'])
             anotar(con,nombre,s,det)
@@ -190,15 +210,24 @@ def responder(method,target,body=b''):
             if path=='/api/chat/documentos':
                 doc = documentos.extraer(b.get("archivo"))
                 with LOCK, closing(sqlite3.connect(DB)) as con:
-                    v, _ = ultimo(con)
+                    v, estado = ultimo(con)
                     requiere(type(b.get("version")) is int and b["version"]==v, "El cierre cambió.",409)
-                    return jsonresp(dict(**doc, version=v, token=reservar(v,None,doc)))
+                    propuesta = archivo_doc.documento(doc,b.get("corte",str(m.CUT)))
+                    propuesta["contrastes"] = archivo_doc.contrastar(propuesta,archivo_doc.listar(con,estado["ronda"]))
+                    temporal = dict(doc, nombre_local=b["archivo"]["nombre"][:150], corte=propuesta["corte"])
+                    return jsonresp(dict(**doc, version=v, propuesta=propuesta, token=reservar(v,None,temporal)))
             if path=='/api/controller':
                 try:
                     return jsonresp(consulta(b))
                 except controller.Conflicto:
                     raise Falla(409,'El cierre cambió. Repite la consulta con la versión vigente.')
             return jsonresp(guardar(path,b))
+        if path=='/api/archivo':
+            with closing(sqlite3.connect(DB)) as con:
+                con.execute("BEGIN")
+                v,s=ultimo(con)
+                return jsonresp(dict(version=v,ensayo=s["ronda"],campos=archivo_doc.CAMPOS,
+                                     documentos=archivo_doc.listar(con,s["ronda"],originales=True)))
         if path=='/api/gemelos':
             params=parse_qs(url.query,keep_blank_values=True)
             with closing(sqlite3.connect(DB)) as con:

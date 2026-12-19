@@ -3,6 +3,7 @@ import json
 import re
 import time
 
+import archivo
 import documentos
 import gateway
 import gemelos
@@ -16,7 +17,7 @@ CATALOGO = {
     "B03": "Bodega, saldo de materiales y faltantes",
     "S05": "Simular dotación de P165 contra el escenario vigente, incluso sin disponibilidad",
     "T06": "Administración, decisión, respaldos y seguimiento de H05",
-    "GRAIL": "Memoria verificada de reportes de gemelos",
+    "GRAIL": "Actas y planillas archivadas, contradicciones documentales y reportes de gemelos",
 }
 ROLES = {"R04": "terreno", "P02": "direccion", "B03": "bodega", "T06": "administracion"}
 
@@ -68,7 +69,11 @@ def consultar(codigo, panel, memoria, partida, personas):
             return dict(estado="Sin memoria verificada disponible")
         eventos = [e["gemelo"] for e in memoria["antecedentes"]
                    if e.get("gemelo", {}).get("partida") == partida]
-        return dict(estado="Verificada", reportes=" · ".join(
+        docs = memoria.get("documentos", [])
+        hechos = archivo.resumen(docs, partida)
+        diferencias = archivo.diferencias(docs, partida)
+        return dict(estado="Verificada", documentos=" | ".join(hechos) or "Sin datos comparables",
+                    contradicciones=" | ".join(diferencias) or "Sin diferencias registradas", reportes=" · ".join(
             f"{e['rol']} v{e['version']} {e['respuesta']}" for e in eventos[:6]) or "Sin reportes")
     ficha = gemelos.proyectar(panel, memoria, partida, ROLES[codigo])["fichas"][0]
     datos = dict(rol=ficha["nombre"], estado=ficha["estado"], fuente=ficha["fuente"])
@@ -174,9 +179,27 @@ def ejecutar(panel, memoria, b, vigente, doc=None):
             if not re.search(r"refuer|reforz|dotaci|personas|equipos?|cuadrilla|alternativ|\b(6|8|12)\b", pregunta, re.I):
                 contexto["catalogo"].pop("S05")
                 contexto["sin_simulacion"] = "Solo comparar documento y cierre, sin S05."
+    contrastes = []
+    if doc and doc["tipo"] == "texto" and verificador.comprobar_memoria(panel, memoria) and not memoria["pendientes"]:
+        datos = archivo.documento(doc, doc["corte"])
+        anteriores = [d for d in memoria.get("documentos", []) if d["verificado"]]
+        for x in archivo.contrastar(datos, anteriores)[:8]:
+            contrastes.append(f"{x['partida']} · {datos['corte']} · {archivo.CAMPOS[x['campo']]} · "
+                              f"v{x['anterior']} {x['ref_anterior']} = {x['antes']} frente a "
+                              f"adjunto {x['ref']} = {x['despues']}")
+        if contrastes:
+            contexto["contrastes_verificados"] = contrastes
+            yield evento("contraste", cantidad=len(contrastes))
     for vuelta in range(5):
         contexto["debes_concluir"] = vuelta >= 2 or not contexto["catalogo"]
         guia = GUIA + (GUIA_DOC if doc else "")
+        if "GRAIL" in contexto["catalogo"] or "GRAIL" in resultados:
+            guia += (" Para comparar actas o detectar contradicciones consulta GRAIL. "
+                     "Si difieren, pide conciliación humana. No elijas un valor verdadero. "
+                     "En la respuesta usa {GRAIL.contradicciones} para citar las discrepancias "
+                     "o {GRAIL.documentos} para citar antecedentes. Nunca inventes versiones.")
+        if contrastes:
+            guia += " Advierte las discrepancias del adjunto frente al archivo. Se mostrarán por separado."
         if resultados:
             guia += " Ya recibiste resultados. Concluye ahora salvo que falte una fuente nueva imprescindible."
         if doc and "S05" not in contexto["catalogo"] and "S05" not in resultados:
@@ -219,6 +242,10 @@ def ejecutar(panel, memoria, b, vigente, doc=None):
             yield evento("verificacion")
             try:
                 salida = plan.copy()
+                if (not (doc and doc["tipo"]=="planilla")
+                        and re.search(r"contradic|discrepan|archivad|memoria documental", pregunta, re.I)
+                        and (not isinstance(plan.get("fuentes"),list) or "GRAIL" not in plan["fuentes"])):
+                    raise ValueError
                 if doc:
                     if not isinstance(plan.get("fuentes"),list) or not any(isinstance(k,str) and k in CATALOGO and k in resultados for k in plan["fuentes"]):
                         raise ValueError
@@ -229,6 +256,10 @@ def ejecutar(panel, memoria, b, vigente, doc=None):
                         if isinstance(salida.get("fuentes"),list) and "DOC" not in salida["fuentes"]:
                             salida["fuentes"] = [*salida["fuentes"], "DOC"]
                 respuesta = verificar(salida, resultados, panel)
+                if contrastes:
+                    respuesta["discrepancias"] = contrastes
+                elif "GRAIL" in respuesta["fuentes"] and resultados["GRAIL"]["estado"]=="Verificada":
+                    respuesta["discrepancias"] = archivo.diferencias(memoria.get("documentos", []),contexto["partida"])
                 if doc:
                     respuesta["citas"] = citas
             except ValueError:
