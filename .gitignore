@@ -50,3 +50,8 @@ uploads/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# WhatsApp: credenciales, números y registros de conversación
+whatsapp/.env
+whatsapp/roles.json
+whatsapp/registro/

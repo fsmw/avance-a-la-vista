@@ -1,0 +1,273 @@
+"""ODINA por WhatsApp: canal oficial (Meta WhatsApp Cloud API) para el Controller Digital de Obras.
+
+Qué hace (Charter 2.0 / Guía del panel):
+  1. Pregunta a cada rol de obra (terreno, bodega, administración, dirección) con botones Sí / No / No sé,
+     y guarda cada respuesta como evidencia con rol, pregunta, respuesta, hora y id del mensaje.
+  2. Avisa a la jefatura cuando hay decisión pendiente o alerta (aprobar se hace en el PANEL, no aquí).
+  3. Responde consultas simples ("estado P165") con cifras calculadas por agente/simulador.py.
+Nunca inventa cifras: si el cálculo no está disponible, lo dice.
+
+Modo simulado: si no hay WA_TOKEN, no envía nada; imprime lo que enviaría (respaldo para la demo).
+Solo biblioteca estándar.
+
+Uso:
+  python3 whatsapp/odina_whatsapp.py servir            # webhook en http://0.0.0.0:8088/webhook
+  python3 whatsapp/odina_whatsapp.py preguntar terreno # envía la pregunta del rol (debe estar en roles.json)
+  python3 whatsapp/odina_whatsapp.py avisar "texto"    # aviso a jefatura
+  python3 whatsapp/odina_whatsapp.py plantilla 569XXXXXXXX hello_world   # primer contacto (plantilla)
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+AQUI = Path(__file__).resolve().parent
+RAIZ = AQUI.parent
+
+
+def cargar_env(ruta: Path = AQUI / ".env") -> None:
+    """Lee whatsapp/.env (KEY=valor) sin pisar variables ya definidas. El .env nunca se sube (está en .gitignore)."""
+    if ruta.exists():
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
+            linea = linea.strip()
+            if linea and not linea.startswith("#") and "=" in linea:
+                k, v = linea.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+cargar_env()
+TOKEN = os.environ.get("WA_TOKEN", "")
+PHONE_ID = os.environ.get("WA_PHONE_NUMBER_ID", "")
+VERIFY_TOKEN = os.environ.get("WA_VERIFY_TOKEN", "")
+APP_SECRET = os.environ.get("WA_APP_SECRET", "")
+GRAPH = os.environ.get("WA_GRAPH_VERSION", "v23.0")   # usar la versión que muestra el ejemplo de Meta
+PANEL_URL = os.environ.get("PANEL_URL", "")
+SIMULADO = not (TOKEN and PHONE_ID)
+REGISTRO = AQUI / "registro" / "respuestas.jsonl"
+
+# Preguntas por rol (Guía del panel, p. 10). Cada una se responde con botones.
+PREGUNTAS = {
+    "terreno": ("Q-TER-01", "¿Puede sostener 12 personas y los frentes de trabajo en P165 desde el 16-abr? (turnos y asignación de CUA22)"),
+    "bodega": ("Q-BOD-01", "¿Llegarán los 4,686 m² de placa de reposición el 18-abr? (OC-025)"),
+    "administracion": ("Q-ADM-01", "¿Se mantienen el plazo de fabricación de 90 días y la vigencia del precio de la oferta de refuerzo?"),
+    "direccion": ("Q-DIR-01", "¿Hay presupuesto y atribución para reforzar P165 a 12 personas?"),
+}
+BOTONES = [("si", "Sí"), ("no", "No"), ("nose", "No sé")]
+
+
+def ahora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def roles() -> dict:
+    """roles.json: {"terreno": "569XXXXXXXX", "jefatura": "569YYYYYYYY", ...}. No se sube (datos personales)."""
+    p = AQUI / "roles.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def rol_de(numero: str) -> str:
+    return next((r for r, n in roles().items() if n == numero), "desconocido")
+
+
+# ------------------------------------------------------------------ envío
+def _post(payload: dict) -> dict:
+    if SIMULADO:
+        print("[SIMULADO] enviaría:", json.dumps(payload, ensure_ascii=False))
+        return {"simulado": True}
+    req = urllib.request.Request(
+        f"https://graph.facebook.com/{GRAPH}/{PHONE_ID}/messages",
+        data=json.dumps(payload).encode(), method="POST",
+        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode(errors="replace")
+        print(f"Error de Meta {e.code}: {detalle}", file=sys.stderr)
+        return {"error": e.code, "detalle": detalle}
+
+
+def payload_texto(numero: str, texto: str) -> dict:
+    return {"messaging_product": "whatsapp", "to": numero, "type": "text",
+            "text": {"preview_url": False, "body": texto[:4096]}}
+
+
+def payload_botones(numero: str, pregunta_id: str, texto: str) -> dict:
+    return {"messaging_product": "whatsapp", "to": numero, "type": "interactive",
+            "interactive": {"type": "button",
+                            "header": {"type": "text", "text": "ODINA · Control de obra (simulado)"},
+                            "body": {"text": texto[:1024]},
+                            "footer": {"text": f"Pregunta {pregunta_id} · DEMO-01"},
+                            "action": {"buttons": [{"type": "reply", "reply": {"id": f"{pregunta_id}|{bid}", "title": t}}
+                                                   for bid, t in BOTONES]}}}
+
+
+def payload_plantilla(numero: str, nombre: str, idioma: str = "en_US") -> dict:
+    return {"messaging_product": "whatsapp", "to": numero, "type": "template",
+            "template": {"name": nombre, "language": {"code": idioma}}}
+
+
+def preguntar(rol: str) -> dict:
+    numero = roles().get(rol)
+    if not numero:
+        raise SystemExit(f"No hay número para el rol '{rol}' en whatsapp/roles.json")
+    pid, texto = PREGUNTAS[rol]
+    return _post(payload_botones(numero, pid, texto))
+
+
+def avisar_jefatura(texto: str) -> dict:
+    numero = roles().get("jefatura")
+    if not numero:
+        raise SystemExit("Falta el número de 'jefatura' en whatsapp/roles.json")
+    extra = f"\nRevisar y decidir en el panel: {PANEL_URL}" if PANEL_URL else "\nLa decisión se toma en el panel."
+    return _post(payload_texto(numero, texto + extra))
+
+
+# ------------------------------------------------------------------ recepción
+def firma_valida(cuerpo: bytes, cabecera: str, secreto: str = None) -> bool:
+    """Verifica X-Hub-Signature-256 = 'sha256=' + HMAC-SHA256(app_secret, cuerpo)."""
+    secreto = APP_SECRET if secreto is None else secreto
+    if not secreto:
+        return SIMULADO                      # sin secreto solo se acepta en modo simulado
+    esperado = "sha256=" + hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, cabecera or "")
+
+
+def extraer_mensajes(evento: dict) -> list[dict]:
+    """Normaliza el JSON del webhook de Meta a [{id, de, tipo, texto, pregunta_id, respuesta}]."""
+    out = []
+    for entrada in evento.get("entry", []):
+        for cambio in entrada.get("changes", []):
+            for m in cambio.get("value", {}).get("messages", []) or []:
+                item = {"id": m.get("id"), "de": m.get("from"), "tipo": m.get("type"), "ts": m.get("timestamp"),
+                        "texto": "", "pregunta_id": None, "respuesta": None}
+                if m.get("type") == "text":
+                    item["texto"] = m["text"].get("body", "")
+                elif m.get("type") == "interactive" and m["interactive"].get("type") == "button_reply":
+                    br = m["interactive"]["button_reply"]
+                    item["texto"] = br.get("title", "")
+                    if "|" in br.get("id", ""):
+                        item["pregunta_id"], item["respuesta"] = br["id"].split("|", 1)
+                elif m.get("type") == "button":                       # respuesta a botón de plantilla
+                    item["texto"] = m["button"].get("text", "")
+                out.append(item)
+    return out
+
+
+def ya_registrado(msg_id: str) -> bool:
+    if not REGISTRO.exists():
+        return False
+    return any(json.loads(l).get("mensaje_id") == msg_id for l in REGISTRO.read_text(encoding="utf-8").splitlines() if l)
+
+
+def registrar(m: dict) -> bool:
+    """Guarda la respuesta como evidencia. Idempotente por id de mensaje (Meta reintenta webhooks)."""
+    if ya_registrado(m["id"]):
+        return False
+    REGISTRO.parent.mkdir(exist_ok=True)
+    fila = {"mensaje_id": m["id"], "rol": rol_de(m["de"]), "pregunta_id": m["pregunta_id"],
+            "respuesta": m["respuesta"], "texto": m["texto"], "recibido": ahora(), "fuente": "whatsapp", "simulado_obra": True}
+    with open(REGISTRO, "a", encoding="utf-8") as f:
+        f.write(json.dumps(fila, ensure_ascii=False) + "\n")
+    return True
+
+
+def responder_consulta(texto: str) -> str:
+    """Consultas simples. Las cifras salen del simulador; si no hay datos, se dice."""
+    t = texto.lower()
+    if "p165" in t or "estado" in t or "entrega" in t:
+        try:
+            sys.path.insert(0, str(RAIZ))
+            from agente import simulador as s
+            e = s.escenario_p165()
+            alts = s.comparar(e)
+            lineas = [f"{a.alternativa}: entrega {a.entrega:%d-%m}, atraso {a.dias_atraso} días" for a in alts]
+            r = s.recomendar(e, alts)
+            return ("P165 · estructura metálica (DATOS SIMULADOS)\n" + "\n".join(lineas) +
+                    f"\n\n{r['recomendacion']}\nLa decisión se toma en el panel.")
+        except Exception as ex:  # sin datos o sin simulador: no inventar
+            return f"No puedo calcular ahora ({type(ex).__name__}). No entrego cifras sin cálculo."
+    if t.strip() in {"hola", "hi", "buenas", "ayuda"}:
+        return ("Hola, soy ODINA, el controller digital de la obra (ensayo con datos simulados). "
+                "Escribe 'estado P165' para ver la situación de la estructura metálica.")
+    return "Recibido. Lo dejo registrado. Escribe 'estado P165' para ver la situación."
+
+
+def procesar_evento(evento: dict) -> list[dict]:
+    """Registra respuestas y devuelve los payloads de respuesta (para enviar o probar)."""
+    salidas = []
+    for m in extraer_mensajes(evento):
+        nuevo = registrar(m)
+        if not nuevo:
+            continue
+        if m["pregunta_id"]:
+            texto = f"Gracias. Registré tu respuesta «{m['texto']}» a {m['pregunta_id']} como evidencia."
+        else:
+            texto = responder_consulta(m["texto"])
+        salidas.append(payload_texto(m["de"], texto))
+    return salidas
+
+
+class Webhook(BaseHTTPRequestHandler):
+    def _responder(self, codigo: int, cuerpo: bytes = b"", tipo: str = "text/plain"):
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def do_GET(self):                                         # verificación de Meta
+        u = urlparse(self.path)
+        if u.path == "/salud":
+            return self._responder(200, json.dumps({"ok": True, "simulado": SIMULADO}).encode(), "application/json")
+        q = parse_qs(u.query)
+        if (u.path == "/webhook" and q.get("hub.mode", [""])[0] == "subscribe"
+                and VERIFY_TOKEN and q.get("hub.verify_token", [""])[0] == VERIFY_TOKEN):
+            return self._responder(200, q.get("hub.challenge", [""])[0].encode())
+        self._responder(403)
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/webhook":
+            return self._responder(404)
+        cuerpo = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not firma_valida(cuerpo, self.headers.get("X-Hub-Signature-256", "")):
+            return self._responder(401)
+        self._responder(200)                                  # responder rápido; Meta reintenta si tardamos
+        try:
+            for p in procesar_evento(json.loads(cuerpo)):
+                _post(p)
+        except Exception as ex:
+            print("Error procesando evento:", ex, file=sys.stderr)
+
+    def log_message(self, *a):                                # sin datos personales en consola
+        pass
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__); return
+    cmd = sys.argv[1]
+    if cmd == "servir":
+        puerto = int(os.environ.get("PORT", "8088"))
+        print(f"Webhook ODINA en http://0.0.0.0:{puerto}/webhook · modo {'SIMULADO' if SIMULADO else 'REAL'}")
+        ThreadingHTTPServer(("0.0.0.0", puerto), Webhook).serve_forever()
+    elif cmd == "preguntar":
+        print(preguntar(sys.argv[2]))
+    elif cmd == "avisar":
+        print(avisar_jefatura(" ".join(sys.argv[2:])))
+    elif cmd == "plantilla":
+        print(_post(payload_plantilla(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "hello_world")))
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()
