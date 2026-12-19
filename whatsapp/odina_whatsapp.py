@@ -55,6 +55,22 @@ SIMULADO = not (TOKEN and PHONE_ID)
 REGISTRO = AQUI / "registro" / "respuestas.jsonl"
 
 # Preguntas por rol (Guía del panel, p. 10). Cada una se responde con botones.
+PRIVACIDAD_HTML = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ODINA · Política de privacidad</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.55;color:#222}</style></head><body>
+<h1>ODINA · Política de privacidad</h1>
+<p><b>Prototipo del equipo Avance a la Vista para la Hackatón CChC 2026.</b> Trabaja solo con una obra sintética (DEMO-01) y con personas que aceptaron participar en las pruebas.</p>
+<h2>Qué datos tratamos</h2>
+<p>Número de WhatsApp, el texto de los mensajes y las respuestas a las preguntas de obra (Sí / No / No sé), con su fecha y hora.</p>
+<h2>Para qué</h2>
+<p>Solo para registrar respuestas como evidencia en el ensayo de control de obra y contestar consultas sobre la obra sintética. No se usan para publicidad ni se venden ni se ceden a terceros. Meta procesa los mensajes como proveedor de WhatsApp según sus propias condiciones.</p>
+<h2>Dónde y por cuánto tiempo</h2>
+<p>En el equipo local del responsable, fuera de repositorios públicos. Se eliminan al terminar la hackatón, a más tardar el 31 de enero de 2027.</p>
+<h2>Eliminación de datos</h2>
+<p>Para pedir la eliminación de tus datos, escribe <b>BORRAR</b> al número de ODINA o al correo de contacto de la aplicación en Meta. Se eliminan dentro de 7 días.</p>
+<p>Actualizada: 19 de diciembre de 2026.</p>
+</body></html>"""
+
 PREGUNTAS = {
     "terreno": ("Q-TER-01", "¿Puede sostener 12 personas y los frentes de trabajo en P165 desde el 16-abr? (turnos y asignación de CUA22)"),
     "bodega": ("Q-BOD-01", "¿Llegarán los 4,686 m² de placa de reposición el 18-abr? (OC-025)"),
@@ -226,6 +242,8 @@ class Webhook(BaseHTTPRequestHandler):
 
     def do_GET(self):                                         # verificación de Meta
         u = urlparse(self.path)
+        if u.path in ("/privacidad", "/eliminar-datos"):
+            return self._responder(200, PRIVACIDAD_HTML.encode(), "text/html; charset=utf-8")
         if u.path == "/salud":
             return self._responder(200, json.dumps({"ok": True, "simulado": SIMULADO}).encode(), "application/json")
         q = parse_qs(u.query)
