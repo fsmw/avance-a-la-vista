@@ -5,12 +5,14 @@ from fastapi.responses import StreamingResponse
 from instalacion import MAX
 from gestion import atender, preparar
 import asyncio
+import seguimiento
 
 app = FastAPI(title='OdinIA',version='0.3.0')
 origenes = ['http://localhost:5173','http://127.0.0.1:5173']
 app.add_middleware(CORSMiddleware,allow_origins=origenes,allow_credentials=True,
                    allow_methods=['POST','GET'],allow_headers=['Content-Type'])
 preparar()
+seguimiento.iniciar()
 
 
 @app.get('/{ruta:path}',include_in_schema=False)

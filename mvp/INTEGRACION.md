@@ -207,9 +207,14 @@ Para las demás operaciones conserva los campos de contexto y añade el último 
 
 | Acción | Datos adicionales |
 |---|---|
-| `acta` | `corte` ISO y `archivo` con nombre y base64 |
+| `extraer` | `corte` ISO, `archivo` con nombre y base64 y `consentimiento: true`. Devuelve propuestas con cita y token temporal |
+| `acta` | Mismo corte y archivo. Opcionalmente `token` y `seleccion` con índices únicos desde cero |
+| `seguimiento` | Administrador. `flash` booleano y `consentimiento: true` para activar |
+| `cerrar` | Identificador de `caso` abierto y `evidencia` de revisión |
 | `promesa` | `meta` ISO, `responsable` y `evidencia` |
 | `resultado` | id de `promesa`, `fecha` ISO, `estado` cumplida o incumplida y `evidencia` |
 | `chat` | `pregunta`, `proveedor` con valor predeterminado reglas y `consentimiento: true` por consulta a un modelo |
 
 La cuenta, los permisos y el proyecto de memoria se resuelven en el servidor. El id 0 pertenece al entorno de demostración y usa sus propias rutas.
+
+Las propuestas caducan a los 15 minutos. El servidor comprueba usuario, revisiones, obra, partida, cursor, fecha, nombre y fragmentos antes de aceptar la selección. La vista incluye `indice` con la tasa histórica, validación y pronóstico de emisión cuando corresponde, y `seguimiento` con configuración y casos. Las investigaciones en segundo plano tienen su propio historial y no avanzan el cursor de los datos de entrada.

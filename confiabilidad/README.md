@@ -2,6 +2,8 @@
 
 Cada fila representa una promesa de terminar un alcance fijo de terminaciones en m². Las 60 obras SYN son ficticias y tienen 30 promesas cada una. Los compromisos se simulan como frentes independientes, sin competir por recursos. Las fechas usan días corridos con jornadas de ocho horas. El ejercicio no representa una programación contractual completa ni reproduce DEMO-01.
 
+Este experimento usa datos sintéticos. El [Controller multiobra](../mvp/README.md#investigación-y-confiabilidad-por-obra) entrena un modelo independiente con los cierres de cada obra.
+
 **Solo se entrena el modelo supervisado de plazo.** Los otros tres indicadores de resultado son etiquetas para estudios futuros. El índice de plazo es 100 veces la probabilidad estimada de aceptación a más tardar en la fecha comprometida.
 
 ## Reproducir o consultar

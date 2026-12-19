@@ -9,6 +9,9 @@ import uuid
 import archivo
 import documentos
 import gateway
+import extraccion_obra
+import indice_obra
+import seguimiento
 from obras import cadena, exigir, numero, validar
 
 
@@ -25,6 +28,8 @@ def preparar(con):
             partida TEXT NOT NULL, turno TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS por_hilo ON dialogos(obra,cuenta,partida,id);
     """)
+    extraccion_obra.preparar(con)
+    seguimiento.preparar(con)
     # Incorporar las obras existentes sin activar DEMO-01.
     with con:
         con.execute("BEGIN IMMEDIATE")
@@ -57,6 +62,10 @@ def proteger(con,oid,nueva):
                    "Conserva el código y la unidad de "+p["codigo"]+". Tiene antecedentes vinculados.")
 
 
+def entrada(registros):
+    return next(r["id"] for r in registros if r["tipo"]!="investigacion")
+
+
 def contexto(con,b,sid):
     import gestion
     u = gestion.actual(con,sid)
@@ -76,7 +85,7 @@ def contexto(con,b,sid):
                       fecha=r["fecha"],verificada=bool(r["observacion"]),datos=json.loads(r["resumen"]),
                       **json.loads(r["contenido"])) for r in con.execute(
         """SELECT * FROM memoria_obra WHERE obra=? AND partida IN ('',?) ORDER BY id DESC""",(oid,codigo))]
-    cursor = registros[0]["id"]
+    cursor = entrada(registros)
     if b["accion"]!="ver":
         gestion.permitir(type(b.get("cursor")) is int and b.get("cursor")==cursor,"Cambió la memoria. Actualiza el Controller.",409)
     return u,obra,partida,registros
@@ -134,6 +143,10 @@ def guardar(con,b,u,p,registros,doc=None):
     oid,rev,accion = b["id"],b["revision"],b["accion"]
     promesa = abierta(registros)
     local = {}
+    if accion=="seguimiento":
+        return seguimiento.configurar(con,b,u)
+    if accion=="cerrar":
+        return seguimiento.cerrar(con,b,u)
     if accion=="acta":
         corte = date.fromisoformat(cadena(b.get("corte"),10,10)).isoformat()
         fragmentos = doc["fragmentos"]
@@ -141,14 +154,18 @@ def guardar(con,b,u,p,registros,doc=None):
         exigir(not any(r.get("huella")==huella and r["datos"]["corte"]==corte for r in registros),
                "Este documento ya está registrado en la misma fecha.")
         valores = hechos(fragmentos,p,corte)
+        adicionales,llamadas = extraccion_obra.aceptar(con,b,u,fragmentos)
+        valores.extend(adicionales)
         datos = dict(corte=corte,hechos=valores,diferencias=contrastar(valores,registros,corte))
-        local = dict(fragmentos=fragmentos,huella=huella,nombre=cadena(b["archivo"]["nombre"],1,160))
+        local = dict(fragmentos=fragmentos,llamadas=llamadas,huella=huella,nombre=cadena(b["archivo"]["nombre"],1,160))
     elif accion=="promesa":
         exigir(not promesa,"Ya existe una promesa abierta.")
         exigir(p["avance"]<p["cantidad"],"La partida ya está terminada.")
         meta = date.fromisoformat(cadena(b.get("meta"),10,10)).isoformat()
         exigir(meta>=p["inicio"],"La meta es anterior al inicio programado.")
         datos = dict(meta=meta,inicio=p["inicio"],fin=p["fin"],saldo=p["cantidad"]-p["avance"])
+        datos["variables"] = indice_obra.variables(p,meta,registros)
+        datos["pronostico"] = indice_obra.evaluar(indice_obra.historial(con,oid),datos["variables"])
         local = dict(responsable=cadena(b.get("responsable"),2),evidencia=cadena(b.get("evidencia"),3,300))
     elif accion=="resultado":
         exigir(promesa and type(b.get("promesa")) is int and promesa["id"]==b.get("promesa"),"Revisa la promesa abierta.")
@@ -214,6 +231,8 @@ def investigar(o,p,registros):
             detalle = f"entrega {d['entrega']}, costo {pesos(d['costo'])}"
         elif r["tipo"]=="acta":
             detalle = d["corte"]+" · "+", ".join(f"{h['ref']} {h['campo']} {h['valor']}" for h in d["hechos"][:4])
+        elif r["tipo"]=="investigacion":
+            detalle = f"caso #{d['caso']} {d['estado']}"
         else:
             detalle = d.get("meta") or d["estado"]
         memoria.append(f"#{r['id']} v{r['revision']} {r['tipo']} · {detalle}")
@@ -225,14 +244,19 @@ def investigar(o,p,registros):
                   if ultimo else "Sin respaldo documental de suministro para esta partida."),
         "memoria":" | ".join(memoria) or "Sin observaciones verificadas en GRAIL.",
     }
+    pronostico = vigente["datos"].get("pronostico",{}).get("indice") if vigente else None
+    if pronostico is not None:
+        fichas["direccion"] += f" Índice experimental de plazo al emitir la promesa {pronostico}/100."
     return fichas,[dict(rol=r,detalle=t,paso=PASOS[r]) for r,t in alertas]
 
 
 def vista(con,b,u,o,p,registros):
     fichas,alertas = investigar(o,p,registros)
+    indice = indice_obra.estado(con,b["id"],abierta(registros))
     chat = [json.loads(r[0]) for r in con.execute("""SELECT turno FROM dialogos
         WHERE obra=? AND cuenta=? AND partida=? ORDER BY id DESC LIMIT 20""",(b["id"],u["id"],p["codigo"]))]
-    return dict(id=b["id"],revision=b["revision"],partida=p["codigo"],cursor=registros[0]["id"],
+    return dict(id=b["id"],revision=b["revision"],partida=p["codigo"],cursor=entrada(registros),
+                indice=indice,seguimiento=seguimiento.estado(con,b["id"],p["codigo"]),
                 gemelos=fichas,alertas=alertas,registros=registros,abierta=abierta(registros),
                 pendientes=sum(not r["verificada"] for r in registros),chat=chat[::-1],roles=ROLES,
                 proveedores=gateway.opciones())
@@ -305,13 +329,23 @@ def operar(b,sid):
     def revisar():
         with closing(gestion.conectar()) as lectura:
             lectura.execute("BEGIN")
-            contexto(lectura,b,sid)
+            return contexto(lectura,b,sid)
 
     doc = None
-    if accion=="acta":
-        revisar()
+    if accion in ("acta","extraer"):
+        u,o,p,_ = revisar()
         # El lector de PDF puede necesitar varios segundos. No bloquear la cartera.
         doc = documentos.extraer(b.get("archivo"))
+        if accion=="extraer":
+            exigir(b.get("consentimiento") is True,"Autoriza enviar los fragmentos a Flash.")
+            corte = date.fromisoformat(cadena(b.get("corte"),10,10)).isoformat()
+            locales = hechos(doc["fragmentos"],p,corte)
+            revisar()
+            resultado = extraccion_obra.proponer(doc,o,p,corte,locales)
+            with closing(gestion.conectar()) as con,con:
+                con.execute("BEGIN IMMEDIATE")
+                actual,_,_,_ = contexto(con,b,sid)
+                return extraccion_obra.reservar(con,b,actual,doc,resultado)
     with closing(gestion.conectar()) as con,con:
         con.execute("BEGIN" if accion in ("ver","chat") else "BEGIN IMMEDIATE")
         u,o,p,registros = contexto(con,b,sid)

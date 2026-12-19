@@ -8,7 +8,7 @@ Controller digital de obra del equipo Avance a la Vista para la Hackatón CChC 2
 
 Desde `mvp/` ejecuta `python3 iniciar.py` y abre [OdinIA local](http://127.0.0.1:8765/). Crea la primera cuenta administradora en tu equipo. En **Mis obras** puedes comenzar desde cero o pulsar **Cargar datos demo**. En **Usuarios** asigna los roles y las obras disponibles para cada persona. La [guía local](mvp/README.md#abrir-en-el-notebook-del-equipo) explica los cálculos y el alcance de cada rol.
 
-En las obras guardadas abre [Controller multiobra](mvp/README.md#controller-multiobra) para consultar los gemelos de una partida, contrastar actas y seguir promesas de término. Para activar la sincronización independiente de cada proyecto inicia con `python3 iniciar.py --grail`.
+En las obras guardadas abre [Controller multiobra](mvp/README.md#controller-multiobra) para consultar los gemelos de una partida, revisar la extracción de actas con Flash y seguir promesas de término. El Controller investiga riesgos en segundo plano y calcula un índice experimental de plazo cuando hay suficientes verificaciones en la obra y el modelo supera la prueba temporal. Para activar la sincronización independiente de cada proyecto inicia con `python3 iniciar.py --grail`.
 
 ## Cómo contribuir
 
@@ -66,9 +66,9 @@ El conjunto sintético autorizado de DEMO-01 se versiona en `mvp/demo/` junto co
 
 ## Índice de confiabilidad de la promesa
 
-**OdinIA usará aprendizaje supervisado para generar el índice de confiabilidad.** La primera versión estimará, en una escala de 0 a 100, la probabilidad de que el alcance prometido se acepte a más tardar en la fecha comprometida. Se evalúa una promesa concreta con los antecedentes disponibles al emitirla. El índice es independiente de la utilidad conservada y de la evaluación de las personas.
+**OdinIA usa aprendizaje supervisado para generar el índice de confiabilidad.** La primera versión estima, en una escala de 0 a 100, la probabilidad de que el alcance prometido se acepte a más tardar en la fecha comprometida. Se evalúa una promesa concreta con los antecedentes disponibles al emitirla. El índice es independiente de la utilidad conservada y de la evaluación de las personas.
 
-Comenzaremos con compromisos y resultados sintéticos para probar el entrenamiento y la calibración. La demo distinguirá estos experimentos de las reglas de factibilidad. Solo publicaremos probabilidades operativas después de validarlas con cierres reales independientes.
+La demo usa compromisos y resultados sintéticos para probar el entrenamiento y la calibración. La demo distingue estos experimentos de las reglas de factibilidad. Solo publicaremos probabilidades operativas después de validarlas con cierres reales independientes.
 
 ## Ejecutar el MVP con GRAIL
 

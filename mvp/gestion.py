@@ -125,6 +125,8 @@ def cuenta(con,b,yo=None):
         con.execute("""UPDATE cuentas SET nombre=?,usuario=?,rol=?,activa=?,obras=?,sal=?,clave=?,
                        revision=revision+1,fallos=0,bloqueo=0 WHERE id=?""",
                     (nombre,usuario,rol,activa,permisos,sal,clave,uid))
+        if not activa or rol!="administrador":
+            con.execute("UPDATE vigilancia SET autoriza=NULL,procesado=NULL WHERE autoriza=?",(uid,))
         con.execute("DELETE FROM sesiones WHERE cuenta=?",(uid,))
 
 
@@ -187,7 +189,10 @@ def panel(con,u):
         if acceso(u,r["id"]):
             historial = [dict(x) for x in con.execute("""SELECT revision,autor,accion,fecha FROM cambios
                 WHERE obra=? ORDER BY id DESC LIMIT 20""",(r["id"],))]
+            abiertos = [x[0] for x in con.execute("SELECT partida FROM casos WHERE obra=? AND estado='abierto' ORDER BY id",(r["id"],))]
+            promesas = agentes_obra.indice_obra.historial(con,r["id"])
             obras.append(dict(id=r["id"],revision=r["revision"],archivada=bool(r["archivada"]),
+                              abiertos=abiertos,cumplidas=sum(x[3] for x in promesas),verificadas=len(promesas),
                               historial=historial,**json.loads(r["contenido"])))
     return dict(yo=publico(u),obras=obras,demo=bool(acceso(u,0) and con.execute(
         "SELECT 1 FROM proyectos WHERE id=0").fetchone()),

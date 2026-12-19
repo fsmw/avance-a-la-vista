@@ -60,6 +60,8 @@ if __name__=='__main__':
             procesos.append(subprocess.Popen([sys.executable, str(Path(__file__).with_name(script))]))
     try:
         preparar(abrir_grail)
+        import seguimiento
+        seguimiento.iniciar()
         abrir_grail('grail_obras.py')
         serv.serve_forever()
     except KeyboardInterrupt:pass
