@@ -68,5 +68,26 @@ class Canal(unittest.TestCase):
         self.assertIn("solo puedo analizar", w.analizar_foto(b"x", "application/pdf"))
 
 
+    def test_motor_por_defecto(self):
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        self.assertIn(w.motor_fotos(), ("claude_code", "api"))
+        os.environ["ANTHROPIC_API_KEY"] = "x"
+        try:
+            self.assertEqual(w.motor_fotos(), "api")
+        finally:
+            os.environ.pop("ANTHROPIC_API_KEY")
+
+    def test_foto_de_numero_no_autorizado(self):
+        original = w.roles
+        w.roles = lambda: {"terreno": "56911111111"}
+        try:
+            m = {"id": "wamid.9", "from": "56999999999", "type": "image", "timestamp": "1",
+                 "image": {"id": "M9", "mime_type": "image/jpeg"}}
+            out = w.procesar_evento(evento(m))
+            self.assertIn("autorizados", out[0]["text"]["body"])
+        finally:
+            w.roles = original
+
+
 if __name__ == "__main__":
     unittest.main()
