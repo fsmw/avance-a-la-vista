@@ -274,10 +274,12 @@ def atender(metodo,target,cuerpo=b"",cabecera=""):
             cookie = None if token is None else (
                 f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={VIGENCIA if token else 0}")
             return (*instalacion.respuesta(datos),cookie)
-        if metodo=="GET" and ruta in {"/","/gestion.js","/agentes.js","/ejecutivo.js","/gestion.css","/style.css","/marca.svg",
+        if metodo=="GET" and ruta in {"/","/gestion.js","/agentes.js","/gestion.css","/style.css","/marca.svg",
                                      "/DMSans.woff","/DMSans-Bold.woff","/DMMono.woff"}:
             p = instalacion.ROOT/"web"/("gestion.html" if ruta=="/" else ruta[1:])
             return 200,mimetypes.guess_type(p.name)[0],p.read_bytes(),None,None
+        if metodo=="GET" and ruta=="/ejecutivo.js":
+            return 200,"text/javascript",(instalacion.ROOT/"web/ejecutivo.js").read_bytes(),None,None
         u = autorizar(sid,metodo)
         if metodo=="POST" and ruta=="/api/chat/eventos":
             return 200,"application/x-ndjson; charset=utf-8",instalacion.transmitir(cuerpo),None,None
